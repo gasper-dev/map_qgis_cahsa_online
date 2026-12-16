@@ -55,6 +55,7 @@ export async function writeStreamToOpfs(
   const writable = await tempHandle.createWritable();
   const reader = stream.getReader();
   let totalBytes = 0;
+  let lastReport = 0;
 
   try {
     while (true) {
@@ -66,9 +67,14 @@ export async function writeStreamToOpfs(
       if (value) {
         await writable.write(value as BufferSource);
         totalBytes += value.byteLength;
-        onBytesWritten?.(totalBytes);
+        const now = performance.now();
+        if (now - lastReport >= 150) {
+          lastReport = now;
+          onBytesWritten?.(totalBytes);
+        }
       }
     }
+    onBytesWritten?.(totalBytes);
     await writable.close();
 
     // Move .part to final file by copying/renaming if move() is supported, else write directly
