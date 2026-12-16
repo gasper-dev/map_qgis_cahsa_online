@@ -4,9 +4,11 @@ import {
   CheckCircle2,
   CloudOff,
   Download,
+  ExternalLink,
   HardDrive,
   RefreshCw,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import type { DownloadProgress } from "@/lib/storage/downloader";
@@ -26,6 +28,7 @@ interface LayerManagerModalProps {
   quota: StorageQuotaInfo;
   isOnline: boolean;
   onDownload: (layer: CatalogLayer) => void;
+  onImport: (layer: CatalogLayer, file: File) => void;
   onCancel: (layerId: string) => void;
   onDelete: (record: LocalLayerRecord) => void;
 }
@@ -43,6 +46,7 @@ export function LayerManagerModal({
   quota,
   isOnline,
   onDownload,
+  onImport,
   onCancel,
   onDelete,
 }: LayerManagerModalProps) {
@@ -160,14 +164,51 @@ export function LayerManagerModal({
                         </button>
                       </>
                     ) : (
-                      <button
-                        disabled={!isOnline}
-                        onClick={() => onDownload(layer)}
-                        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Descargar
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {layer.url && (
+                          <a
+                            href={layer.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Abrir en OneDrive para descargar"
+                            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            OneDrive
+                          </a>
+                        )}
+                        <label
+                          title="Importar archivo descargado"
+                          className="flex cursor-pointer items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          Importar
+                          <input
+                            type="file"
+                            accept={
+                              layer.type === "vector-geojson"
+                                ? ".geojson,.json"
+                                : ".tif,.tiff"
+                            }
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                onImport(layer, file);
+                              }
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        <button
+                          disabled={!isOnline}
+                          onClick={() => onDownload(layer)}
+                          className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Descargar
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

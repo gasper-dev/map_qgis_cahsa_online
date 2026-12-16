@@ -154,6 +154,80 @@ export async function downloadLayer(
   return record;
 }
 
+export async function importLayerFile(
+  layer: CatalogLayer,
+  file: File,
+  onProgress?: (progress: DownloadProgress) => void,
+  signal?: AbortSignal
+): Promise<LocalLayerRecord> {
+  await requestPersistentStorage();
+
+  const totalBytes = file.size;
+
+  if (layer.type === "vector-geojson") {
+    const text = await file.text();
+    const geojson = JSON.parse(text) as GeoJsonFeatureCollection;
+    await saveVectorGeoJson(layer.id, geojson);
+
+    const record: LocalLayerRecord = {
+      id: layer.id,
+      name: layer.name,
+      type: layer.type,
+      version: layer.version,
+      sizeBytes: file.size,
+      downloadedAt: new Date().toISOString(),
+      storageKind: "idb",
+      fileName: `${layer.id}.geojson`,
+    };
+    await saveLocalLayer(record);
+    onProgress?.({
+      layerId: layer.id,
+      receivedBytes: file.size,
+      totalBytes: file.size,
+      percent: 100,
+    });
+    return record;
+  }
+
+  if (!isOpfsSupported()) {
+    throw new Error(
+      "Tu navegador no soporta OPFS para almacenar rasters grandes offline."
+    );
+  }
+
+  const fileName = `${layer.id}.cog.tif`;
+  const written = await writeStreamToOpfs(
+    fileName,
+    file.stream(),
+    (receivedBytes) => {
+      const percent =
+        totalBytes > 0
+          ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100))
+          : 0;
+      onProgress?.({
+        layerId: layer.id,
+        receivedBytes,
+        totalBytes,
+        percent,
+      });
+    },
+    signal
+  );
+
+  const record: LocalLayerRecord = {
+    id: layer.id,
+    name: layer.name,
+    type: layer.type,
+    version: layer.version,
+    sizeBytes: written,
+    downloadedAt: new Date().toISOString(),
+    storageKind: "opfs",
+    fileName,
+  };
+  await saveLocalLayer(record);
+  return record;
+}
+
 export async function removeLayer(record: LocalLayerRecord): Promise<void> {
   if (record.storageKind === "opfs") {
     await deleteOpfsFile(record.fileName);

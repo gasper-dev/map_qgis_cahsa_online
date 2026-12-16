@@ -21,6 +21,7 @@ import { LayerManagerModal } from "@/components/LayerManagerModal";
 import { getAllLocalLayers } from "@/lib/storage/db";
 import {
   downloadLayer,
+  importLayerFile,
   removeLayer,
   type DownloadProgress,
 } from "@/lib/storage/downloader";
@@ -105,6 +106,47 @@ export default function HomePage() {
     try {
       await downloadLayer(
         layer,
+        (progress) => {
+          setDownloads((prev) => ({ ...prev, [layer.id]: progress }));
+        },
+        controller.signal
+      );
+      await refreshLocalState();
+      setActiveLayerIds((prev) =>
+        prev.includes(layer.id) ? prev : [...prev, layer.id]
+      );
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        console.error(err);
+      }
+    } finally {
+      delete abortControllers.current[layer.id];
+      setDownloads((prev) => {
+        const next = { ...prev };
+        delete next[layer.id];
+        return next;
+      });
+    }
+  };
+
+  const handleImport = async (layer: CatalogLayer, file: File) => {
+    const controller = new AbortController();
+    abortControllers.current[layer.id] = controller;
+
+    setDownloads((prev) => ({
+      ...prev,
+      [layer.id]: {
+        layerId: layer.id,
+        receivedBytes: 0,
+        totalBytes: file.size,
+        percent: 0,
+      },
+    }));
+
+    try {
+      await importLayerFile(
+        layer,
+        file,
         (progress) => {
           setDownloads((prev) => ({ ...prev, [layer.id]: progress }));
         },
@@ -272,6 +314,7 @@ export default function HomePage() {
         quota={quota}
         isOnline={isOnline}
         onDownload={handleDownload}
+        onImport={handleImport}
         onCancel={handleCancel}
         onDelete={handleDelete}
       />
