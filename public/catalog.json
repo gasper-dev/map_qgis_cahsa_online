@@ -1,0 +1,67 @@
+{
+  "version": "2026.12.06",
+  "generatedAt": "2026-12-15T14:25:00-06:00",
+  "center": [-88.05565, 15.36298],
+  "bbox": [-88.39027, 14.85781, -87.72103, 15.86693],
+  "layers": [
+    {
+      "id": "parcelas-cahsa",
+      "name": "Parcelas CAHSA",
+      "type": "vector-geojson",
+      "file": "vectors/CAHSA.geojson",
+      "sizeBytes": 4383281,
+      "url": "https://cahsahon-my.sharepoint.com/:u:/g/personal/gtabora_cahsa_hn/IQDp6arSf0_qS5bqKv-nyNugAc_TevScISEHHQH95LdpsiA",
+      "version": "2026-12-06",
+      "featureCount": 3249,
+      "properties": ["FINCA", "LOTE", "DISTRITO", "FINCAID", "BLOQUE"]
+    },
+    {
+      "id": "ndvi-cahsa",
+      "name": "NDVI CAHSA",
+      "type": "raster-ndvi",
+      "file": "rasters/NDVI_06122026_cahsa.cog.tif",
+      "sizeBytes": 175112192,
+      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
+      "version": "2026-12-06",
+      "crs": "EPSG:3857",
+      "bands": 1,
+      "dataType": "Float32"
+    },
+    {
+      "id": "ndvi-aysa",
+      "name": "NDVI AYSA",
+      "type": "raster-ndvi",
+      "file": "rasters/NDVI_06122026_aysa.cog.tif",
+      "sizeBytes": 156237824,
+      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
+      "version": "2026-12-06",
+      "crs": "EPSG:3857",
+      "bands": 1,
+      "dataType": "Float32"
+    },
+    {
+      "id": "rgb-cahsa",
+      "name": "RGB CAHSA",
+      "type": "raster-rgb",
+      "file": "rasters/RGB_06122026_cahsa.cog.tif",
+      "sizeBytes": 247463936,
+      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
+      "version": "2026-12-06",
+      "crs": "EPSG:3857",
+      "bands": 3,
+      "dataType": "Int32"
+    },
+    {
+      "id": "rgb-aysa",
+      "name": "RGB AYSA",
+      "type": "raster-rgb",
+      "file": "rasters/RGB_06122026_aysa.cog.tif",
+      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
+      "sizeBytes": 233832448,
+      "version": "2026-12-06",
+      "crs": "EPSG:3857",
+      "bands": 3,
+      "dataType": "Int32"
+    }
+  ]
+}
