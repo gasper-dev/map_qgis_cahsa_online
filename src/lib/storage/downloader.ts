@@ -9,7 +9,11 @@ import {
   requestPersistentStorage,
   writeStreamToOpfs,
 } from "./opfs";
-import type { CatalogLayer, LocalLayerRecord } from "./types";
+import type {
+  CatalogLayer,
+  GeoJsonFeatureCollection,
+  LocalLayerRecord,
+} from "./types";
 
 export interface DownloadProgress {
   layerId: string;
@@ -65,7 +69,7 @@ export async function downloadLayer(
 
   if (layer.type === "vector-geojson") {
     const text = await res.text();
-    const geojson = JSON.parse(text) as GeoJSON.FeatureCollection;
+    const geojson = JSON.parse(text) as GeoJsonFeatureCollection;
     await saveVectorGeoJson(layer.id, geojson);
 
     const record: LocalLayerRecord = {

@@ -13,8 +13,8 @@ export async function GET(
     return NextResponse.json({ error: "Ruta no permitida" }, { status: 403 });
   }
 
-  const baseDir = path.resolve(process.cwd());
-  const targetPath = path.resolve(baseDir, ...segments);
+  const baseDir = path.resolve(/*turbopackIgnore: true*/ process.cwd());
+  const targetPath = path.resolve(/*turbopackIgnore: true*/ baseDir, ...segments);
   if (!targetPath.startsWith(baseDir + path.sep) || !fs.existsSync(targetPath)) {
     return NextResponse.json({ error: "Archivo no encontrado" }, { status: 404 });
   }

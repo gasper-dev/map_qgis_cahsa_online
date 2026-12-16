@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { LocalLayerRecord } from "./types";
+import type { GeoJsonFeatureCollection, LocalLayerRecord } from "./types";
 
 interface CahsaGisDB extends DBSchema {
   layers: {
@@ -10,7 +10,7 @@ interface CahsaGisDB extends DBSchema {
     key: string;
     value: {
       id: string;
-      geojson: GeoJSON.FeatureCollection;
+      geojson: GeoJsonFeatureCollection;
     };
   };
 }
@@ -59,7 +59,7 @@ export async function deleteLocalLayer(id: string): Promise<void> {
 
 export async function saveVectorGeoJson(
   id: string,
-  geojson: GeoJSON.FeatureCollection
+  geojson: GeoJsonFeatureCollection
 ): Promise<void> {
   const db = await getDb();
   await db.put("vectors", { id, geojson });
@@ -67,7 +67,7 @@ export async function saveVectorGeoJson(
 
 export async function getVectorGeoJson(
   id: string
-): Promise<GeoJSON.FeatureCollection | undefined> {
+): Promise<GeoJsonFeatureCollection | undefined> {
   const db = await getDb();
   const row = await db.get("vectors", id);
   return row?.geojson;

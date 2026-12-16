@@ -35,6 +35,13 @@ export interface LocalLayerRecord {
   fileName: string;
 }
 
+import type { GeoJSONSourceSpecification } from "maplibre-gl";
+
+export type GeoJsonFeatureCollection = Extract<
+  GeoJSONSourceSpecification["data"],
+  { type: "FeatureCollection" }
+>;
+
 export interface StorageQuotaInfo {
   usageBytes: number;
   quotaBytes: number;
