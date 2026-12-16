@@ -26,42 +26,7 @@
       "crs": "EPSG:3857",
       "bands": 1,
       "dataType": "Float32"
-    },
-    {
-      "id": "ndvi-aysa",
-      "name": "NDVI AYSA",
-      "type": "raster-ndvi",
-      "file": "rasters/NDVI_06122026_aysa.cog.tif",
-      "sizeBytes": 156237824,
-      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
-      "version": "2026-12-06",
-      "crs": "EPSG:3857",
-      "bands": 1,
-      "dataType": "Float32"
-    },
-    {
-      "id": "rgb-cahsa",
-      "name": "RGB CAHSA",
-      "type": "raster-rgb",
-      "file": "rasters/RGB_06122026_cahsa.cog.tif",
-      "sizeBytes": 247463936,
-      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
-      "version": "2026-12-06",
-      "crs": "EPSG:3857",
-      "bands": 3,
-      "dataType": "Int32"
-    },
-    {
-      "id": "rgb-aysa",
-      "name": "RGB AYSA",
-      "type": "raster-rgb",
-      "file": "rasters/RGB_06122026_aysa.cog.tif",
-      "gdriveId": "TU_FILE_ID_DE_GOOGLE_DRIVE",
-      "sizeBytes": 233832448,
-      "version": "2026-12-06",
-      "crs": "EPSG:3857",
-      "bands": 3,
-      "dataType": "Int32"
     }
+   
   ]
 }
