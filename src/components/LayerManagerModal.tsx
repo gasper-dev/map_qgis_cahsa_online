@@ -28,6 +28,8 @@ interface LayerManagerModalProps {
   isOnline: boolean;
   onDownload: (layer: CatalogLayer) => void;
   onImport: (layer: CatalogLayer, file: File) => void;
+  onImportExcel: (file: File) => void;
+  excelInfo: { fileName: string; count: number } | null;
   onCancel: (layerId: string) => void;
   onDelete: (record: LocalLayerRecord) => void;
 }
@@ -67,6 +69,8 @@ export function LayerManagerModal({
   isOnline,
   onDownload,
   onImport,
+  onImportExcel,
+  excelInfo,
   onCancel,
   onDelete,
 }: LayerManagerModalProps) {
@@ -128,7 +132,9 @@ export function LayerManagerModal({
           )}
 
           {layers.map((layer) => {
+            const isExcel = layer.type === "exel" || layer.type === "excel";
             const local = localLayers[layer.id];
+            const isLoaded = Boolean(local) || (isExcel && Boolean(excelInfo));
             const progress = downloads[layer.id];
             const hasUpdate = local && local.version !== layer.version;
 
@@ -151,8 +157,13 @@ export function LayerManagerModal({
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      {layer.type === "vector-geojson" ? "Vectorial" : "Raster COG"} ·{" "}
-                      {formatMb(layer.sizeBytes)} · v{layer.version}
+                      {isExcel
+                        ? `Excel (pestaña db)${excelInfo ? ` · ${excelInfo.count} registros` : ""}`
+                        : layer.type === "vector-geojson"
+                          ? "Vectorial"
+                          : "Raster COG"}
+                      {layer.sizeBytes ? ` · ${formatMb(layer.sizeBytes)}` : ""}
+                      {layer.version ? ` · v${layer.version}` : ""}
                     </p>
                   </div>
 
@@ -164,15 +175,17 @@ export function LayerManagerModal({
                       >
                         Cancelar ({progress.percent}%)
                       </button>
-                    ) : local ? (
+                    ) : isLoaded ? (
                       <>
-                        <button
-                          onClick={() => onDelete(local)}
-                          className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
-                          title="Eliminar capa local"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {local && (
+                          <button
+                            onClick={() => onDelete(local)}
+                            className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
+                            title="Eliminar capa local"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </>
                     ) : (
                       <div className="flex items-center gap-1.5">
@@ -197,15 +210,21 @@ export function LayerManagerModal({
                           <input
                             type="file"
                             accept={
-                              layer.type === "vector-geojson"
-                                ? ".geojson,.json"
-                                : ".tif,.tiff"
+                              isExcel
+                                ? ".xlsx,.xls"
+                                : layer.type === "vector-geojson"
+                                  ? ".geojson,.json"
+                                  : ".tif,.tiff"
                             }
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
                               if (file) {
-                                onImport(layer, file);
+                                if (isExcel) {
+                                  onImportExcel(file);
+                                } else {
+                                  onImport(layer, file);
+                                }
                               }
                               e.target.value = "";
                             }}

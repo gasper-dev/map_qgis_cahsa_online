@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import { registerCogProtocol } from "@/lib/map/cogProtocol";
-import { getVectorGeoJson } from "@/lib/storage/db";
+import { getExcelDbData, getVectorGeoJson } from "@/lib/storage/db";
 import type { LocalLayerRecord } from "@/lib/storage/types";
 
 export type ParcelLabelField = "LOTE" | "BLOQUE" | "DISTRITO" | "FINCA" | "none";
@@ -13,6 +13,13 @@ interface GisMapProps {
   localLayers: Record<string, LocalLayerRecord>;
   activeLayerIds: string[];
   labelField: ParcelLabelField;
+  excelVersion?: number;
+}
+
+function normKey(val: unknown): string {
+  return String(val ?? "")
+    .trim()
+    .toUpperCase();
 }
 
 export function GisMap({
@@ -20,9 +27,36 @@ export function GisMap({
   localLayers,
   activeLayerIds,
   labelField,
+  excelVersion = 0,
 }: GisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const excelIndexRef = useRef<Map<string, Record<string, unknown>>>(new Map());
+  const excelByLoteRef = useRef<Map<string, Record<string, unknown>>>(new Map());
+
+  useEffect(() => {
+    let cancelled = false;
+    getExcelDbData().then((data) => {
+      if (cancelled || !data) return;
+      const idx = new Map<string, Record<string, unknown>>();
+      const byLote = new Map<string, Record<string, unknown>>();
+      for (const row of data.rows) {
+        const finca = normKey(row["Finca"] ?? row["FINCA"]);
+        const lote = normKey(row["LoteID"] ?? row["LOTE"]);
+        if (finca && lote) {
+          idx.set(`${finca}|${lote}`, row);
+        }
+        if (lote && !byLote.has(lote)) {
+          byLote.set(lote, row);
+        }
+      }
+      excelIndexRef.current = idx;
+      excelByLoteRef.current = byLote;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [excelVersion]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -80,14 +114,42 @@ export function GisMap({
       const feature = e.features?.[0];
       if (!feature?.properties) return;
       const p = feature.properties;
-      new maplibregl.Popup()
+      const lote = normKey(p.LOTE);
+      const bloque = normKey(p.BLOQUE);
+      const row =
+        excelIndexRef.current.get(`${normKey(p.FINCA)}|${lote}`) ??
+        excelIndexRef.current.get(`${normKey(p.FINCAID)}|${lote}`) ??
+        excelByLoteRef.current.get(lote) ??
+        (bloque
+          ? excelIndexRef.current.get(`${normKey(p.FINCA)}|${bloque}`) ??
+            excelIndexRef.current.get(`${normKey(p.FINCAID)}|${bloque}`) ??
+            excelByLoteRef.current.get(bloque)
+          : undefined);
+
+      const excelRowsHtml = row
+        ? Object.entries(row)
+            .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+            .map(
+              ([k, v]) =>
+                `<tr><td style="padding:2px 6px 2px 0;color:#475569;font-weight:600;white-space:nowrap">${k}</td><td style="padding:2px 0;color:#0f172a">${String(v)}</td></tr>`
+            )
+            .join("")
+        : "";
+
+      new maplibregl.Popup({ maxWidth: "340px" })
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div style="color:#0f172a;font-size:12px;line-height:1.4">
-            <strong>Finca:</strong> ${p.FINCA ?? "-"}<br/>
-            <strong>Lote:</strong> ${p.LOTE ?? "-"}<br/>
-            <strong>Bloque:</strong> ${p.BLOQUE ?? "-"}<br/>
-            <strong>Distrito:</strong> ${p.DISTRITO ?? "-"}
+          `<div style="color:#0f172a;font-size:12px;line-height:1.4;max-height:260px;overflow-y:auto">
+            <div style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #e2e8f0">
+              <strong>Finca:</strong> ${p.FINCA ?? "-"}<br/>
+              <strong>Lote:</strong> ${p.LOTE ?? "-"} · <strong>Bloque:</strong> ${p.BLOQUE ?? "-"}<br/>
+              <strong>Distrito:</strong> ${p.DISTRITO ?? "-"}
+            </div>
+            ${
+              excelRowsHtml
+                ? `<table style="width:100%;border-collapse:collapse;font-size:11px">${excelRowsHtml}</table>`
+                : `<div style="color:#64748b;font-size:11px">Sin datos de Excel (importa la pestaña db en Datos)</div>`
+            }
           </div>`
         )
         .addTo(map);

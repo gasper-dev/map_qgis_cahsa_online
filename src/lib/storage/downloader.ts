@@ -64,7 +64,7 @@ export async function downloadLayer(
   }
 
   const totalBytes =
-    Number(res.headers.get("content-length")) || layer.sizeBytes;
+    Number(res.headers.get("content-length")) || (layer.sizeBytes ?? 0);
   const fileName = `${layer.id}.cog.tif`;
 
   if (layer.type === "vector-geojson") {
@@ -100,7 +100,7 @@ export async function downloadLayer(
       id: layer.id,
       name: layer.name,
       type: layer.type,
-      version: layer.version,
+      version: layer.version ?? "1.0",
       sizeBytes: text.length,
       downloadedAt: new Date().toISOString(),
       storageKind: "idb",
@@ -144,7 +144,7 @@ export async function downloadLayer(
     id: layer.id,
     name: layer.name,
     type: layer.type,
-    version: layer.version,
+    version: layer.version ?? "1.0",
     sizeBytes: written,
     downloadedAt: new Date().toISOString(),
     storageKind: "opfs",
@@ -173,7 +173,7 @@ export async function importLayerFile(
       id: layer.id,
       name: layer.name,
       type: layer.type,
-      version: layer.version,
+      version: layer.version ?? "1.0",
       sizeBytes: file.size,
       downloadedAt: new Date().toISOString(),
       storageKind: "idb",
@@ -218,7 +218,7 @@ export async function importLayerFile(
     id: layer.id,
     name: layer.name,
     type: layer.type,
-    version: layer.version,
+    version: layer.version ?? "1.0",
     sizeBytes: written,
     downloadedAt: new Date().toISOString(),
     storageKind: "opfs",

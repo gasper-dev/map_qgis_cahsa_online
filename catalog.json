@@ -9,24 +9,14 @@
       "name": "Parcelas CAHSA",
       "type": "vector-geojson",
       "file": "vectors/CAHSA.geojson",
-      "sizeBytes": 4383281,
-      "url": "https://cahsahon-my.sharepoint.com/:u:/g/personal/gtabora_cahsa_hn/IQDp6arSf0_qS5bqKv-nyNugAc_TevScISEHHQH95LdpsiA",
-      "version": "2026-12-06",
-      "featureCount": 3249,
-      "properties": ["FINCA", "LOTE", "DISTRITO", "FINCAID", "BLOQUE"]
+      "url": "https://cahsahon-my.sharepoint.com/:u:/g/personal/gtabora_cahsa_hn/IQDp6arSf0_qS5bqKv-nyNugAc_TevScISEHHQH95LdpsiA"
     },
     {
       "id": "ndvi-cahsa",
       "name": "NDVI CAHSA",
       "type": "raster-ndvi",
       "file": "rasters/NDVI_06122026_cahsa.cog.tif",
-      "sizeBytes": 174466210,
-      "url": "https://cahsahon-my.sharepoint.com/personal/gtabora_cahsa_hn/_layouts/15/download.aspx?SourceUrl=%2Fpersonal%2Fgtabora%5Fcahsa%5Fhn%2FDocuments%2Fqgis%2Frasters%2FNDVI%5F06122026%5Fcahsa%2Ecog%2Etif",
-      "version": "2026-12-06",
-      "crs": "EPSG:3857",
-      "bands": 1,
-      "dataType": "Float32"
+      "url": "https://cahsahon-my.sharepoint.com/personal/gtabora_cahsa_hn/_layouts/15/download.aspx?SourceUrl=%2Fpersonal%2Fgtabora%5Fcahsa%5Fhn%2FDocuments%2Fqgis%2Frasters%2FNDVI%5F06122026%5Fcahsa%2Ecog%2Etif"
     }
-   
   ]
 }

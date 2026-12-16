@@ -1,4 +1,4 @@
-export type LayerType = "vector-geojson" | "raster-ndvi" | "raster-rgb";
+export type LayerType = "vector-geojson" | "raster-ndvi" | "raster-rgb" | "exel" | "excel";
 
 export interface CatalogLayer {
   id: string;
@@ -7,8 +7,8 @@ export interface CatalogLayer {
   file: string;
   url?: string;
   onedriveId?: string;
-  sizeBytes: number;
-  version: string;
+  sizeBytes?: number;
+  version?: string;
   crs?: string;
   bands?: number;
   dataType?: string;

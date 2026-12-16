@@ -18,7 +18,11 @@ const GisMap = dynamic(
   { ssr: false }
 );
 import { LayerManagerModal } from "@/components/LayerManagerModal";
-import { getAllLocalLayers } from "@/lib/storage/db";
+import {
+  getAllLocalLayers,
+  getExcelDbData,
+  saveExcelDbRows,
+} from "@/lib/storage/db";
 import {
   downloadLayer,
   importLayerFile,
@@ -41,6 +45,11 @@ export default function HomePage() {
   const [activeLayerIds, setActiveLayerIds] = useState<string[]>([]);
   const [layersCollapsed, setLayersCollapsed] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
+  const [excelInfo, setExcelInfo] = useState<{
+    fileName: string;
+    count: number;
+  } | null>(null);
+  const [excelVersion, setExcelVersion] = useState(0);
   const [labelField, setLabelField] = useState<ParcelLabelField>("LOTE");
   const [downloads, setDownloads] = useState<Record<string, DownloadProgress>>({});
   const [quota, setQuota] = useState<StorageQuotaInfo>({
@@ -53,10 +62,17 @@ export default function HomePage() {
   const abortControllers = useRef<Record<string, AbortController>>({});
 
   const refreshLocalState = useCallback(async () => {
-    const [records, estimate] = await Promise.all([
+    const [records, estimate, excelData] = await Promise.all([
       getAllLocalLayers(),
       getStorageEstimate(),
+      getExcelDbData(),
     ]);
+    if (excelData) {
+      setExcelInfo({
+        fileName: excelData.fileName,
+        count: excelData.rows.length,
+      });
+    }
     const map: Record<string, LocalLayerRecord> = {};
     for (const r of records) {
       map[r.id] = r;
@@ -98,7 +114,7 @@ export default function HomePage() {
       [layer.id]: {
         layerId: layer.id,
         receivedBytes: 0,
-        totalBytes: layer.sizeBytes,
+        totalBytes: layer.sizeBytes ?? 0,
         percent: 0,
       },
     }));
@@ -170,6 +186,27 @@ export default function HomePage() {
     }
   };
 
+  const handleImportExcel = async (file: File) => {
+    try {
+      const XLSX = await import("xlsx");
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const dbSheetName =
+        workbook.SheetNames.find((n) => n.trim().toLowerCase() === "db") ??
+        workbook.SheetNames[0];
+      const sheet = dbSheetName ? workbook.Sheets[dbSheetName] : undefined;
+      if (!sheet) return;
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+        defval: "",
+      });
+      await saveExcelDbRows(rows, file.name);
+      setExcelInfo({ fileName: file.name, count: rows.length });
+      setExcelVersion((v) => v + 1);
+    } catch (err) {
+      console.error("Error al importar Excel:", err);
+    }
+  };
+
   const handleCancel = (layerId: string) => {
     abortControllers.current[layerId]?.abort();
   };
@@ -194,6 +231,7 @@ export default function HomePage() {
         localLayers={localLayers}
         activeLayerIds={activeLayerIds}
         labelField={labelField}
+        excelVersion={excelVersion}
       />
 
       {/* Top-left floating bar */}
@@ -315,6 +353,8 @@ export default function HomePage() {
         isOnline={isOnline}
         onDownload={handleDownload}
         onImport={handleImport}
+        onImportExcel={handleImportExcel}
+        excelInfo={excelInfo}
         onCancel={handleCancel}
         onDelete={handleDelete}
       />

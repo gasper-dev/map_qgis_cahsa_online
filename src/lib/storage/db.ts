@@ -13,10 +13,19 @@ interface CahsaGisDB extends DBSchema {
       geojson: GeoJsonFeatureCollection;
     };
   };
+  excel_db: {
+    key: string;
+    value: {
+      id: string;
+      rows: Record<string, unknown>[];
+      updatedAt: string;
+      fileName: string;
+    };
+  };
 }
 
 const DB_NAME = "cahsa-gis-db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<CahsaGisDB>> | null = null;
 
@@ -29,6 +38,9 @@ function getDb(): Promise<IDBPDatabase<CahsaGisDB>> {
         }
         if (!db.objectStoreNames.contains("vectors")) {
           db.createObjectStore("vectors", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("excel_db")) {
+          db.createObjectStore("excel_db", { keyPath: "id" });
         }
       },
     });
@@ -71,4 +83,27 @@ export async function getVectorGeoJson(
   const db = await getDb();
   const row = await db.get("vectors", id);
   return row?.geojson;
+}
+
+export async function saveExcelDbRows(
+  rows: Record<string, unknown>[],
+  fileName: string
+): Promise<void> {
+  const db = await getDb();
+  await db.put("excel_db", {
+    id: "db",
+    rows,
+    updatedAt: new Date().toISOString(),
+    fileName,
+  });
+}
+
+export async function getExcelDbData(): Promise<{
+  rows: Record<string, unknown>[];
+  updatedAt: string;
+  fileName: string;
+} | null> {
+  const db = await getDb();
+  const row = await db.get("excel_db", "db");
+  return row ?? null;
 }
