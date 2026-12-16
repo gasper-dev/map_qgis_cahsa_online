@@ -3,7 +3,6 @@
 import {
   CheckCircle2,
   CloudOff,
-  Download,
   ExternalLink,
   HardDrive,
   RefreshCw,
@@ -146,15 +145,6 @@ export function LayerManagerModal({
                       </button>
                     ) : local ? (
                       <>
-                        {hasUpdate && isOnline && (
-                          <button
-                            onClick={() => onDownload(layer)}
-                            className="rounded-lg bg-amber-500/20 p-2 text-amber-300 hover:bg-amber-500/30"
-                            title="Actualizar capa"
-                          >
-                            <RefreshCw className="h-4 w-4" />
-                          </button>
-                        )}
                         <button
                           onClick={() => onDelete(local)}
                           className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
@@ -179,7 +169,7 @@ export function LayerManagerModal({
                         )}
                         <label
                           title="Importar archivo descargado"
-                          className="flex cursor-pointer items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                          className="flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
                         >
                           <Upload className="h-3.5 w-3.5" />
                           Importar
@@ -200,14 +190,6 @@ export function LayerManagerModal({
                             }}
                           />
                         </label>
-                        <button
-                          disabled={!isOnline}
-                          onClick={() => onDownload(layer)}
-                          className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Descargar
-                        </button>
                       </div>
                     )}
                   </div>

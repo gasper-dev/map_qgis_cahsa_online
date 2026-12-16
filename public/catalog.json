@@ -10,7 +10,7 @@
       "type": "vector-geojson",
       "file": "vectors/CAHSA.geojson",
       "sizeBytes": 4383281,
-      "url": "https://cahsahon-my.sharepoint.com/:u:/g/personal/gtabora_cahsa_hn/IQDp6arSf0_qS5bqKv-nyNugAc_TevScISEHHQH95LdpsiA",
+      "url": "https://cahsahon-my.sharepoint.com/personal/gtabora_cahsa_hn/_layouts/15/download.aspx?SourceUrl=%2Fpersonal%2Fgtabora%5Fcahsa%5Fhn%2FDocuments%2Fqgis%2Fvectors%2FCAHSA%2Egeojson",
       "version": "2026-12-06",
       "featureCount": 3249,
       "properties": ["FINCA", "LOTE", "DISTRITO", "FINCAID", "BLOQUE"]
