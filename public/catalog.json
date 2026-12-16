@@ -20,7 +20,7 @@
       "name": "NDVI CAHSA",
       "type": "raster-ndvi",
       "file": "rasters/NDVI_06122026_cahsa.tif",
-      "sizeBytes": 175112192,
+      "sizeBytes": 158146560,
       "url": "https://cahsahon-my.sharepoint.com/:i:/g/personal/gtabora_cahsa_hn/IQBwVvQJe2DiQYgnryOotWY6AcbHzr29BPLDRphXBnX7c0o",
       "version": "2026-12-06",
       "crs": "EPSG:3857",
