@@ -68,7 +68,31 @@ export async function downloadLayer(
   const fileName = `${layer.id}.cog.tif`;
 
   if (layer.type === "vector-geojson") {
-    const text = await res.text();
+    let text = "";
+    if (res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let receivedBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        receivedBytes += value.byteLength;
+        text += decoder.decode(value, { stream: true });
+        const percent =
+          totalBytes > 0
+            ? Math.min(100, Math.round((receivedBytes / totalBytes) * 100))
+            : 0;
+        onProgress?.({
+          layerId: layer.id,
+          receivedBytes,
+          totalBytes: Math.max(totalBytes, receivedBytes),
+          percent,
+        });
+      }
+      text += decoder.decode();
+    } else {
+      text = await res.text();
+    }
     const geojson = JSON.parse(text) as GeoJsonFeatureCollection;
     await saveVectorGeoJson(layer.id, geojson);
 

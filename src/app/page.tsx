@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { CloudOff, Database, Layers, Wifi } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  CloudOff,
+  Database,
+  EyeOff,
+  Layers,
+  Wifi,
+} from "lucide-react";
 import type { ParcelLabelField } from "@/components/GisMap";
 
 const GisMap = dynamic(
@@ -30,6 +38,8 @@ export default function HomePage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [localLayers, setLocalLayers] = useState<Record<string, LocalLayerRecord>>({});
   const [activeLayerIds, setActiveLayerIds] = useState<string[]>([]);
+  const [layersCollapsed, setLayersCollapsed] = useState(false);
+  const [hudHidden, setHudHidden] = useState(false);
   const [labelField, setLabelField] = useState<ParcelLabelField>("LOTE");
   const [downloads, setDownloads] = useState<Record<string, DownloadProgress>>({});
   const [quota, setQuota] = useState<StorageQuotaInfo>({
@@ -52,10 +62,7 @@ export default function HomePage() {
     }
     setLocalLayers(map);
     setQuota(estimate);
-    setActiveLayerIds((prev) => {
-      if (prev.length > 0) return prev.filter((id) => Boolean(map[id]));
-      return records.map((r) => r.id);
-    });
+    setActiveLayerIds((prev) => prev.filter((id) => Boolean(map[id])));
     if (records.length === 0) {
       setManagerOpen(true);
     }
@@ -149,36 +156,69 @@ export default function HomePage() {
 
       {/* Top-left floating bar */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-2">
-        <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 shadow-lg backdrop-blur">
-          <div>
-            <h1 className="text-sm font-semibold text-white">CAHSA GIS</h1>
-            <p className="flex items-center gap-1 text-[11px] text-slate-400">
-              {isOnline ? (
-                <>
-                  <Wifi className="h-3 w-3 text-emerald-400" /> En línea
-                </>
-              ) : (
-                <>
-                  <CloudOff className="h-3 w-3 text-amber-400" /> Modo offline
-                </>
-              )}
-            </p>
-          </div>
+        {hudHidden ? (
           <button
-            onClick={() => setManagerOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+            type="button"
+            onClick={() => setHudHidden(false)}
+            title="Mostrar panel"
+            className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-200 shadow-lg backdrop-blur hover:bg-slate-800"
           >
-            <Database className="h-3.5 w-3.5" />
-            Datos ({downloadedList.length})
+            <Layers className="h-4 w-4 text-emerald-400" />
+            <span>CAHSA GIS</span>
           </button>
-        </div>
+        ) : (
+          <>
+            <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 shadow-lg backdrop-blur">
+              <div>
+                <h1 className="text-sm font-semibold text-white">CAHSA GIS</h1>
+                <p className="flex items-center gap-1 text-[11px] text-slate-400">
+                  {isOnline ? (
+                    <>
+                      <Wifi className="h-3 w-3 text-emerald-400" /> En línea
+                    </>
+                  ) : (
+                    <>
+                      <CloudOff className="h-3 w-3 text-amber-400" /> Modo offline
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                onClick={() => setManagerOpen(true)}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+              >
+                <Database className="h-3.5 w-3.5" />
+                Datos ({downloadedList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHudHidden(true)}
+                title="Ocultar panel"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              >
+                <EyeOff className="h-4 w-4" />
+              </button>
+            </div>
 
         {downloadedList.length > 0 && (
           <div className="pointer-events-auto w-56 rounded-xl border border-slate-800 bg-slate-900/90 p-2.5 shadow-lg backdrop-blur">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <Layers className="h-3.5 w-3.5" /> Capas locales
-            </div>
-            <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setLayersCollapsed((prev) => !prev)}
+              className="flex w-full items-center justify-between text-[11px] font-medium text-slate-400 hover:text-slate-200"
+            >
+              <span className="flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5" /> Capas locales
+              </span>
+              {layersCollapsed ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" />
+              )}
+            </button>
+            {!layersCollapsed && (
+              <>
+                <div className="mt-1.5 space-y-1">
               {downloadedList.map((layer) => (
                 <label
                   key={layer.id}
@@ -215,7 +255,11 @@ export default function HomePage() {
                   </select>
                 </div>
               )}
+              </>
+            )}
           </div>
+        )}
+          </>
         )}
       </div>
 
