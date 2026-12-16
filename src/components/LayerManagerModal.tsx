@@ -32,6 +32,27 @@ interface LayerManagerModalProps {
   onDelete: (record: LocalLayerRecord) => void;
 }
 
+function toDirectOneDriveUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname.endsWith(".sharepoint.com") ||
+      parsed.hostname === "onedrive.live.com"
+    ) {
+      if (
+        !parsed.pathname.endsWith("/download.aspx") &&
+        !parsed.searchParams.has("download")
+      ) {
+        parsed.searchParams.set("download", "1");
+      }
+      return parsed.toString();
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return url;
+}
+
 function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
@@ -157,10 +178,10 @@ export function LayerManagerModal({
                       <div className="flex items-center gap-1.5">
                         {layer.url && (
                           <a
-                            href={layer.url}
+                            href={toDirectOneDriveUrl(layer.url)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Abrir en OneDrive para descargar"
+                            title="Descargar desde OneDrive"
                             className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
