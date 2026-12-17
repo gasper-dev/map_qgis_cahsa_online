@@ -147,6 +147,51 @@ function mercatorBboxToCrsBbox(
   return [cMinX, cMinY, cMaxX, cMaxY];
 }
 
+function lanczosKernel(x: number, a = 3): number {
+  if (x === 0) return 1;
+  if (Math.abs(x) >= a) return 0;
+  const px = Math.PI * x;
+  return (a * Math.sin(px) * Math.sin(px / a)) / (px * px);
+}
+
+/**
+ * QGIS-style Lanczos (6x6 kernel, a=3) early resampling on raw Float32 NDVI values,
+ * ignoring NoData neighbors so -9999 never bleeds into valid pixels.
+ */
+function sampleNdviLanczos6x6(
+  data: ArrayLike<number>,
+  width: number,
+  height: number,
+  fx: number,
+  fy: number,
+  noDataValue: number
+): number {
+  const ix = Math.floor(fx);
+  const iy = Math.floor(fy);
+
+  let sum = 0;
+  let wSum = 0;
+
+  for (let j = -2; j <= 3; j++) {
+    const sy = Math.min(height - 1, Math.max(0, iy + j));
+    const wy = lanczosKernel(fy - (iy + j), 3);
+    if (wy === 0) continue;
+
+    for (let i = -2; i <= 3; i++) {
+      const sx = Math.min(width - 1, Math.max(0, ix + i));
+      const val = data[sy * width + sx];
+      if (!Number.isFinite(val) || val === noDataValue || val < -1 || val > 1) {
+        continue;
+      }
+      const w = wy * lanczosKernel(fx - (ix + i), 3);
+      sum += val * w;
+      wSum += w;
+    }
+  }
+
+  return wSum > 0 ? sum / wSum : noDataValue;
+}
+
 export async function renderCogTileToRgba(
   layerType: string,
   fileName: string,
@@ -239,17 +284,23 @@ export async function renderCogTileToRgba(
 
   if (layerType === "raster-ndvi") {
     const stops = await getNdviStops();
+    const useLanczos = z >= 14;
     for (let py = 0; py < size; py++) {
       const my = mMaxY - ((py + 0.5) / size) * mSpanY;
       for (let px = 0; px < size; px++) {
         const mx = mMinX + ((px + 0.5) / size) * mSpanX;
         const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
-        const col = Math.floor(((cx - cMinX) / cSpanX) * size);
-        const row = Math.floor(((cMaxY - cy) / cSpanY) * size);
+        const fx = ((cx - cMinX) / cSpanX) * size - 0.5;
+        const fy = ((cMaxY - cy) / cSpanY) * size - 0.5;
 
-        if (col < 0 || col >= size || row < 0 || row >= size) continue;
+        if (fx < -0.5 || fx >= size - 0.5 || fy < -0.5 || fy >= size - 0.5) continue;
 
-        const val = data[row * size + col];
+        const val = useLanczos
+          ? sampleNdviLanczos6x6(data, size, size, fx, fy, noDataVal)
+          : data[
+              Math.min(size - 1, Math.max(0, Math.round(fy))) * size +
+                Math.min(size - 1, Math.max(0, Math.round(fx)))
+            ];
         const [r, g, b, a] = ndviToRgba(val, stops, noDataVal);
         const idx = (py * size + px) * 4;
         rgba[idx] = r;
