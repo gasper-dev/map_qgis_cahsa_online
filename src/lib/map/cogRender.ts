@@ -267,11 +267,14 @@ export async function renderCogTileToRgba(
     return rgba;
   }
 
+  const useOversample = layerType === "raster-ndvi" && z >= 14;
+  const srcSize = useOversample ? size * 2 : size;
+
   // Reprojected path (e.g. EPSG:32616 UTM 16N -> EPSG:3857 Web Mercator)
   const rasters = await tiff.readRasters({
     bbox: [cMinX, cMinY, cMaxX, cMaxY],
-    width: size,
-    height: size,
+    width: srcSize,
+    height: srcSize,
     interleave: true,
     resampleMethod: "nearest",
   });
@@ -284,22 +287,21 @@ export async function renderCogTileToRgba(
 
   if (layerType === "raster-ndvi") {
     const stops = await getNdviStops();
-    const useLanczos = z >= 14;
     for (let py = 0; py < size; py++) {
       const my = mMaxY - ((py + 0.5) / size) * mSpanY;
       for (let px = 0; px < size; px++) {
         const mx = mMinX + ((px + 0.5) / size) * mSpanX;
         const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
-        const fx = ((cx - cMinX) / cSpanX) * size - 0.5;
-        const fy = ((cMaxY - cy) / cSpanY) * size - 0.5;
+        const fx = ((cx - cMinX) / cSpanX) * srcSize - 0.5;
+        const fy = ((cMaxY - cy) / cSpanY) * srcSize - 0.5;
 
-        if (fx < -0.5 || fx >= size - 0.5 || fy < -0.5 || fy >= size - 0.5) continue;
+        if (fx < -0.5 || fx >= srcSize - 0.5 || fy < -0.5 || fy >= srcSize - 0.5) continue;
 
-        const val = useLanczos
-          ? sampleNdviLanczos6x6(data, size, size, fx, fy, noDataVal)
+        const val = useOversample
+          ? sampleNdviLanczos6x6(data, srcSize, srcSize, fx, fy, noDataVal)
           : data[
-              Math.min(size - 1, Math.max(0, Math.round(fy))) * size +
-                Math.min(size - 1, Math.max(0, Math.round(fx)))
+              Math.min(srcSize - 1, Math.max(0, Math.round(fy))) * srcSize +
+                Math.min(srcSize - 1, Math.max(0, Math.round(fx)))
             ];
         const [r, g, b, a] = ndviToRgba(val, stops, noDataVal);
         const idx = (py * size + px) * 4;
