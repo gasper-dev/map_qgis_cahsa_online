@@ -7,12 +7,35 @@ import { getExcelDbData, getVectorGeoJson } from "@/lib/storage/db";
 import type { LocalLayerRecord } from "@/lib/storage/types";
 
 export type ParcelLabelField = "LOTE" | "BLOQUE" | "DISTRITO" | "FINCA" | "none";
+export type ParcelColorMode = "none" | "frente_corte" | "tipo_corte";
+
+export interface ColorLegendItem {
+  label: string;
+  color: string;
+}
+
+const COLOR_PALETTE = [
+  "#10b981", // emerald
+  "#f59e0b", // amber
+  "#3b82f6", // blue
+  "#ef4444", // red
+  "#a855f7", // purple
+  "#06b6d4", // cyan
+  "#f97316", // orange
+  "#ec4899", // pink
+  "#84cc16", // lime
+  "#14b8a6", // teal
+  "#eab308", // yellow
+  "#6366f1", // indigo
+];
 
 interface GisMapProps {
   center: [number, number];
   localLayers: Record<string, LocalLayerRecord>;
   activeLayerIds: string[];
   labelField: ParcelLabelField;
+  colorMode?: ParcelColorMode;
+  onColorLegendChange?: (items: ColorLegendItem[]) => void;
   excelVersion?: number;
 }
 
@@ -22,17 +45,53 @@ function normKey(val: unknown): string {
     .toUpperCase();
 }
 
+function findExcelRow(
+  p: Record<string, unknown>,
+  idx: Map<string, Record<string, unknown>>,
+  byLote: Map<string, Record<string, unknown>>
+): Record<string, unknown> | undefined {
+  const lote = normKey(p.LOTE);
+  const bloque = normKey(p.BLOQUE);
+  return (
+    idx.get(`${normKey(p.FINCA)}|${lote}`) ??
+    idx.get(`${normKey(p.FINCAID)}|${lote}`) ??
+    byLote.get(lote) ??
+    (bloque
+      ? idx.get(`${normKey(p.FINCA)}|${bloque}`) ??
+        idx.get(`${normKey(p.FINCAID)}|${bloque}`) ??
+        byLote.get(bloque)
+      : undefined)
+  );
+}
+
+function getRowFieldValue(
+  row: Record<string, unknown> | undefined,
+  mode: ParcelColorMode
+): string {
+  if (!row || mode === "none") return "";
+  const target = mode === "frente_corte" ? "FRENTE CORTE" : "TIPO CORTE";
+  for (const [k, v] of Object.entries(row)) {
+    if (normKey(k) === target) {
+      return String(v ?? "").trim();
+    }
+  }
+  return "";
+}
+
 export function GisMap({
   center,
   localLayers,
   activeLayerIds,
   labelField,
+  colorMode = "none",
+  onColorLegendChange,
   excelVersion = 0,
 }: GisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const excelIndexRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const excelByLoteRef = useRef<Map<string, Record<string, unknown>>>(new Map());
+  const rawGeoJsonRef = useRef<GeoJSON.FeatureCollection | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,17 +173,7 @@ export function GisMap({
       const feature = e.features?.[0];
       if (!feature?.properties) return;
       const p = feature.properties;
-      const lote = normKey(p.LOTE);
-      const bloque = normKey(p.BLOQUE);
-      const row =
-        excelIndexRef.current.get(`${normKey(p.FINCA)}|${lote}`) ??
-        excelIndexRef.current.get(`${normKey(p.FINCAID)}|${lote}`) ??
-        excelByLoteRef.current.get(lote) ??
-        (bloque
-          ? excelIndexRef.current.get(`${normKey(p.FINCA)}|${bloque}`) ??
-            excelIndexRef.current.get(`${normKey(p.FINCAID)}|${bloque}`) ??
-            excelByLoteRef.current.get(bloque)
-          : undefined);
+      const row = findExcelRow(p, excelIndexRef.current, excelByLoteRef.current);
 
       const excelRowsHtml = row
         ? Object.entries(row)
@@ -215,6 +264,7 @@ export function GisMap({
       if (vectorActive && !map.getSource("parcelas")) {
         const geojson = await getVectorGeoJson("parcelas-cahsa");
         if (geojson && !map.getSource("parcelas")) {
+          rawGeoJsonRef.current = geojson as GeoJSON.FeatureCollection;
           map.addSource("parcelas", { type: "geojson", data: geojson });
           map.addLayer({
             id: "parcelas-fill",
@@ -303,6 +353,70 @@ export function GisMap({
 
     syncLayers();
   }, [localLayers, activeLayerIds, labelField]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const raw = rawGeoJsonRef.current;
+    if (!map || !raw || !map.getLayer("parcelas-fill")) {
+      if (colorMode === "none") onColorLegendChange?.([]);
+      return;
+    }
+
+    if (colorMode === "none") {
+      map.setPaintProperty("parcelas-fill", "fill-color", "#000000");
+      map.setPaintProperty("parcelas-fill", "fill-opacity", 0);
+      onColorLegendChange?.([]);
+      return;
+    }
+
+    const valueColors = new Map<string, string>();
+    const enrichedFeatures = raw.features.map((f) => {
+      const props = (f.properties ?? {}) as Record<string, unknown>;
+      const row = findExcelRow(props, excelIndexRef.current, excelByLoteRef.current);
+      const val = getRowFieldValue(row, colorMode);
+      let color = "";
+      if (val) {
+        if (!valueColors.has(val)) {
+          valueColors.set(
+            val,
+            COLOR_PALETTE[valueColors.size % COLOR_PALETTE.length]
+          );
+        }
+        color = valueColors.get(val)!;
+      }
+      return {
+        ...f,
+        properties: {
+          ...props,
+          _color: color,
+        },
+      };
+    });
+
+    const source = map.getSource("parcelas") as maplibregl.GeoJSONSource | undefined;
+    source?.setData({
+      type: "FeatureCollection",
+      features: enrichedFeatures,
+    });
+
+    map.setPaintProperty("parcelas-fill", "fill-color", [
+      "case",
+      ["!=", ["coalesce", ["get", "_color"], ""], ""],
+      ["get", "_color"],
+      "#000000",
+    ]);
+    map.setPaintProperty("parcelas-fill", "fill-opacity", [
+      "case",
+      ["!=", ["coalesce", ["get", "_color"], ""], ""],
+      0.55,
+      0,
+    ]);
+
+    const legend: ColorLegendItem[] = Array.from(valueColors.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, color]) => ({ label, color }));
+    onColorLegendChange?.(legend);
+  }, [colorMode, excelVersion, activeLayerIds, onColorLegendChange]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }

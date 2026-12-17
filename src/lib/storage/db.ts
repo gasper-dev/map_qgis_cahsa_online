@@ -107,3 +107,8 @@ export async function getExcelDbData(): Promise<{
   const row = await db.get("excel_db", "db");
   return row ?? null;
 }
+
+export async function deleteExcelDbData(): Promise<void> {
+  const db = await getDb();
+  await db.delete("excel_db", "db");
+}

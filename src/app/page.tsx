@@ -5,13 +5,15 @@ import dynamic from "next/dynamic";
 import {
   ChevronDown,
   ChevronUp,
-  CloudOff,
   Database,
   EyeOff,
   Layers,
-  Wifi,
 } from "lucide-react";
-import type { ParcelLabelField } from "@/components/GisMap";
+import type {
+  ColorLegendItem,
+  ParcelColorMode,
+  ParcelLabelField,
+} from "@/components/GisMap";
 
 const GisMap = dynamic(
   () => import("@/components/GisMap").then((m) => m.GisMap),
@@ -19,6 +21,7 @@ const GisMap = dynamic(
 );
 import { LayerManagerModal } from "@/components/LayerManagerModal";
 import {
+  deleteExcelDbData,
   getAllLocalLayers,
   getExcelDbData,
   saveExcelDbRows,
@@ -51,13 +54,14 @@ export default function HomePage() {
   } | null>(null);
   const [excelVersion, setExcelVersion] = useState(0);
   const [labelField, setLabelField] = useState<ParcelLabelField>("LOTE");
+  const [colorMode, setColorMode] = useState<ParcelColorMode>("none");
+  const [colorLegend, setColorLegend] = useState<ColorLegendItem[]>([]);
   const [downloads, setDownloads] = useState<Record<string, DownloadProgress>>({});
   const [quota, setQuota] = useState<StorageQuotaInfo>({
     usageBytes: 0,
     quotaBytes: 0,
     persisted: false,
   });
-  const [isOnline, setIsOnline] = useState(true);
   const [managerOpen, setManagerOpen] = useState(false);
   const abortControllers = useRef<Record<string, AbortController>>({});
 
@@ -86,11 +90,6 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    setIsOnline(navigator.onLine);
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
 
     fetch("/catalog.json")
       .then((r) => r.json())
@@ -100,8 +99,6 @@ export default function HomePage() {
     refreshLocalState();
 
     return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
     };
   }, [refreshLocalState]);
 
@@ -207,6 +204,12 @@ export default function HomePage() {
     }
   };
 
+  const handleDeleteExcel = async () => {
+    await deleteExcelDbData();
+    setExcelInfo(null);
+    setExcelVersion((v) => v + 1);
+  };
+
   const handleCancel = (layerId: string) => {
     abortControllers.current[layerId]?.abort();
   };
@@ -231,6 +234,8 @@ export default function HomePage() {
         localLayers={localLayers}
         activeLayerIds={activeLayerIds}
         labelField={labelField}
+        colorMode={colorMode}
+        onColorLegendChange={setColorLegend}
         excelVersion={excelVersion}
       />
 
@@ -251,17 +256,6 @@ export default function HomePage() {
             <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 shadow-lg backdrop-blur">
               <div>
                 <h1 className="text-sm font-semibold text-white">CAHSA GIS</h1>
-                <p className="flex items-center gap-1 text-[11px] text-slate-400">
-                  {isOnline ? (
-                    <>
-                      <Wifi className="h-3 w-3 text-emerald-400" /> En línea
-                    </>
-                  ) : (
-                    <>
-                      <CloudOff className="h-3 w-3 text-amber-400" /> Modo offline
-                    </>
-                  )}
-                </p>
               </div>
               <button
                 onClick={() => setManagerOpen(true)}
@@ -288,7 +282,7 @@ export default function HomePage() {
               className="flex w-full items-center justify-between text-[11px] font-medium text-slate-400 hover:text-slate-200"
             >
               <span className="flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5" /> Capas locales
+                <Layers className="h-3.5 w-3.5" /> Capas disponibles
               </span>
               {layersCollapsed ? (
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -335,6 +329,49 @@ export default function HomePage() {
                   </select>
                 </div>
               )}
+            {localLayers["parcelas-cahsa"] &&
+              activeLayerIds.includes("parcelas-cahsa") && (
+                <div className="mt-2 border-t border-slate-800 pt-2">
+                  <label className="mb-1 block text-[11px] text-slate-400">
+                    Pintar mapa (Estimado)
+                  </label>
+                  <select
+                    value={colorMode}
+                    onChange={(e) =>
+                      setColorMode(e.target.value as ParcelColorMode)
+                    }
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  >
+                    <option value="none">Sin relleno</option>
+                    <option value="frente_corte">Frente Corte</option>
+                    <option value="tipo_corte">TIPO CORTE</option>
+                  </select>
+                  {colorMode !== "none" && (
+                    <div className="mt-1.5 max-h-32 space-y-1 overflow-y-auto pr-1">
+                      {colorLegend.length > 0 ? (
+                        colorLegend.map((item) => (
+                          <div
+                            key={item.label}
+                            className="flex items-center gap-1.5 text-[11px] text-slate-200"
+                          >
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-[11px] text-slate-500">
+                          {excelInfo
+                            ? "Sin coincidencias en parcelas"
+                            : "Importa el estimado en Datos"}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               </>
             )}
           </div>
@@ -350,13 +387,13 @@ export default function HomePage() {
         localLayers={localLayers}
         downloads={downloads}
         quota={quota}
-        isOnline={isOnline}
         onDownload={handleDownload}
         onImport={handleImport}
         onImportExcel={handleImportExcel}
         excelInfo={excelInfo}
         onCancel={handleCancel}
         onDelete={handleDelete}
+        onDeleteExcel={handleDeleteExcel}
       />
     </main>
   );

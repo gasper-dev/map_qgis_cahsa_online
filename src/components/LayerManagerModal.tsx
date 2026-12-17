@@ -2,7 +2,6 @@
 
 import {
   CheckCircle2,
-  CloudOff,
   ExternalLink,
   HardDrive,
   RefreshCw,
@@ -25,13 +24,13 @@ interface LayerManagerModalProps {
   localLayers: Record<string, LocalLayerRecord>;
   downloads: Record<string, DownloadProgress>;
   quota: StorageQuotaInfo;
-  isOnline: boolean;
   onDownload: (layer: CatalogLayer) => void;
   onImport: (layer: CatalogLayer, file: File) => void;
   onImportExcel: (file: File) => void;
   excelInfo: { fileName: string; count: number } | null;
   onCancel: (layerId: string) => void;
   onDelete: (record: LocalLayerRecord) => void;
+  onDeleteExcel: () => void;
 }
 
 function toDirectOneDriveUrl(url: string): string {
@@ -66,29 +65,26 @@ export function LayerManagerModal({
   localLayers,
   downloads,
   quota,
-  isOnline,
   onDownload,
   onImport,
   onImportExcel,
   excelInfo,
   onCancel,
   onDelete,
+  onDeleteExcel,
 }: LayerManagerModalProps) {
   if (!open) return null;
 
   const layers = catalog?.layers ?? [];
-  const updatesAvailable = layers.filter(
-    (l) => localLayers[l.id] && localLayers[l.id].version !== l.version
-  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-slate-100 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold">CAHSA GIS · Datos Offline</h2>
+            <h2 className="text-lg font-semibold">CAHSA GIS</h2>
             <p className="text-xs text-slate-400">
-              Descarga solo las capas que necesitas para trabajar sin conexión.
+              Descarga solo las capas que necesites.
             </p>
           </div>
           <button
@@ -113,30 +109,14 @@ export function LayerManagerModal({
               </span>
             )}
           </div>
-          {!isOnline && (
-            <span className="flex items-center gap-1 text-amber-400">
-              <CloudOff className="h-3.5 w-3.5" /> Sin conexión
-            </span>
-          )}
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-5">
-          {updatesAvailable.length > 0 && isOnline && (
-            <button
-              onClick={() => updatesAvailable.forEach(onDownload)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500/20 px-4 py-2.5 text-sm font-medium text-amber-300 hover:bg-amber-500/30"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Actualizar {updatesAvailable.length} capa(s) modificada(s)
-            </button>
-          )}
-
           {layers.map((layer) => {
             const isExcel = layer.type === "exel" || layer.type === "excel";
             const local = localLayers[layer.id];
             const isLoaded = Boolean(local) || (isExcel && Boolean(excelInfo));
             const progress = downloads[layer.id];
-            const hasUpdate = local && local.version !== layer.version;
 
             return (
               <div
@@ -147,18 +127,13 @@ export function LayerManagerModal({
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="font-medium text-white">{layer.name}</h3>
-                      {local && !hasUpdate && (
+                      {isLoaded && (
                         <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                      )}
-                      {hasUpdate && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                          Nueva versión
-                        </span>
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-400">
                       {isExcel
-                        ? `Excel (pestaña db)${excelInfo ? ` · ${excelInfo.count} registros` : ""}`
+                        ? `Data ${excelInfo ? ` · ${excelInfo.count} registros` : ""}`
                         : layer.type === "vector-geojson"
                           ? "Vectorial"
                           : "Raster COG"}
@@ -177,7 +152,7 @@ export function LayerManagerModal({
                       </button>
                     ) : isLoaded ? (
                       <>
-                        {local && (
+                        {local ? (
                           <button
                             onClick={() => onDelete(local)}
                             className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
@@ -185,6 +160,17 @@ export function LayerManagerModal({
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
+                        ) : (
+                          isExcel &&
+                          excelInfo && (
+                            <button
+                              onClick={onDeleteExcel}
+                              className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
+                              title="Eliminar Excel local"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )
                         )}
                       </>
                     ) : (
