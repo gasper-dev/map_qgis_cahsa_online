@@ -147,65 +147,6 @@ function mercatorBboxToCrsBbox(
   return [cMinX, cMinY, cMaxX, cMaxY];
 }
 
-function isValidNdvi(val: number, noDataValue: number): boolean {
-  return Number.isFinite(val) && val !== noDataValue && val >= -1 && val <= 1;
-}
-
-/**
- * QGIS-style 2x2 bilinear kernel on raw Float32 NDVI values (early resampling),
- * ignoring NoData neighbors so -9999 never bleeds into valid pixels.
- */
-function sampleNdviBilinear2x2(
-  data: ArrayLike<number>,
-  width: number,
-  height: number,
-  fx: number,
-  fy: number,
-  noDataValue: number
-): number {
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const dx = fx - x0;
-  const dy = fy - y0;
-
-  const x1 = Math.min(width - 1, Math.max(0, x0 + 1));
-  const y1 = Math.min(height - 1, Math.max(0, y0 + 1));
-  const cx0 = Math.min(width - 1, Math.max(0, x0));
-  const cy0 = Math.min(height - 1, Math.max(0, y0));
-
-  const v00 = data[cy0 * width + cx0];
-  const v10 = data[cy0 * width + x1];
-  const v01 = data[y1 * width + cx0];
-  const v11 = data[y1 * width + x1];
-
-  const w00 = (1 - dx) * (1 - dy);
-  const w10 = dx * (1 - dy);
-  const w01 = (1 - dx) * dy;
-  const w11 = dx * dy;
-
-  let sum = 0;
-  let wSum = 0;
-
-  if (isValidNdvi(v00, noDataValue)) {
-    sum += v00 * w00;
-    wSum += w00;
-  }
-  if (isValidNdvi(v10, noDataValue)) {
-    sum += v10 * w10;
-    wSum += w10;
-  }
-  if (isValidNdvi(v01, noDataValue)) {
-    sum += v01 * w01;
-    wSum += w01;
-  }
-  if (isValidNdvi(v11, noDataValue)) {
-    sum += v11 * w11;
-    wSum += w11;
-  }
-
-  return wSum > 0 ? sum / wSum : noDataValue;
-}
-
 export async function renderCogTileToRgba(
   layerType: string,
   fileName: string,
@@ -303,12 +244,12 @@ export async function renderCogTileToRgba(
       for (let px = 0; px < size; px++) {
         const mx = mMinX + ((px + 0.5) / size) * mSpanX;
         const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
-        const fx = ((cx - cMinX) / cSpanX) * size - 0.5;
-        const fy = ((cMaxY - cy) / cSpanY) * size - 0.5;
+        const col = Math.floor(((cx - cMinX) / cSpanX) * size);
+        const row = Math.floor(((cMaxY - cy) / cSpanY) * size);
 
-        if (fx < -0.5 || fx >= size - 0.5 || fy < -0.5 || fy >= size - 0.5) continue;
+        if (col < 0 || col >= size || row < 0 || row >= size) continue;
 
-        const val = sampleNdviBilinear2x2(data, size, size, fx, fy, noDataVal);
+        const val = data[row * size + col];
         const [r, g, b, a] = ndviToRgba(val, stops, noDataVal);
         const idx = (py * size + px) * 4;
         rgba[idx] = r;
