@@ -14,6 +14,19 @@ export interface ColorLegendItem {
   color: string;
 }
 
+interface GeoJsonFeature {
+  type: "Feature";
+  geometry: unknown;
+  properties: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+interface GeoJsonFeatureCollection {
+  type: "FeatureCollection";
+  features: GeoJsonFeature[];
+  [key: string]: unknown;
+}
+
 const COLOR_PALETTE = [
   "#10b981", // emerald
   "#f59e0b", // amber
@@ -91,7 +104,7 @@ export function GisMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const excelIndexRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const excelByLoteRef = useRef<Map<string, Record<string, unknown>>>(new Map());
-  const rawGeoJsonRef = useRef<GeoJSON.FeatureCollection | null>(null);
+  const rawGeoJsonRef = useRef<GeoJsonFeatureCollection | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -264,7 +277,7 @@ export function GisMap({
       if (vectorActive && !map.getSource("parcelas")) {
         const geojson = await getVectorGeoJson("parcelas-cahsa");
         if (geojson && !map.getSource("parcelas")) {
-          rawGeoJsonRef.current = geojson as GeoJSON.FeatureCollection;
+          rawGeoJsonRef.current = geojson as unknown as GeoJsonFeatureCollection;
           map.addSource("parcelas", { type: "geojson", data: geojson });
           map.addLayer({
             id: "parcelas-fill",
@@ -397,7 +410,7 @@ export function GisMap({
     source?.setData({
       type: "FeatureCollection",
       features: enrichedFeatures,
-    });
+    } as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0]);
 
     map.setPaintProperty("parcelas-fill", "fill-color", [
       "case",
