@@ -2,8 +2,8 @@
 
 import {
   CheckCircle2,
-  ExternalLink,
   HardDrive,
+  MessageCircle,
   RefreshCw,
   Trash2,
   Upload,
@@ -175,16 +175,22 @@ export function LayerManagerModal({
                       </>
                     ) : (
                       <div className="flex items-center gap-1.5">
-                        {layer.url && (
+                        {layer.telefono && (
                           <a
-                            href={toDirectOneDriveUrl(layer.url)}
+                            href={`https://wa.me/${layer.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(
+                              `Hola${layer.nombre ? ` ${layer.nombre}` : ""}, me puedes compartir el archivo ${layer.name} (${layer.file})?`
+                            )}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Descargar desde OneDrive"
-                            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                            title={
+                              layer.nombre
+                                ? `Solicitar a ${layer.nombre} por WhatsApp`
+                                : "Solicitar por WhatsApp"
+                            }
+                            className="flex items-center gap-1 rounded-lg border border-emerald-700/60 bg-emerald-950/60 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900/60"
                           >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            OneDrive
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            WhatsApp
                           </a>
                         )}
                         <label

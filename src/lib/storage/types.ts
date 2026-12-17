@@ -5,6 +5,8 @@ export interface CatalogLayer {
   name: string;
   type: LayerType;
   file: string;
+  nombre?: string;
+  telefono?: string;
   url?: string;
   onedriveId?: string;
   sizeBytes?: number;
