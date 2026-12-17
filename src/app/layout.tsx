@@ -19,6 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
+      <link rel="icon" href="/favicon-32.png" sizes="32x32"/>
+      <link rel="icon" href="/favicon-16.png" sizes="16x16"/>
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>  
       <body className="bg-slate-950 text-slate-100 antialiased">
         <PwaRegistrar />
         {children}

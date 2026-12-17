@@ -8,22 +8,32 @@ export default function manifest(): MetadataRoute.Manifest {
       "Visor GIS offline-first para parcelas CAHSA, NDVI y RGB en campo.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0f172a",
+    background_color: "#ffffff",
     theme_color: "#16a34a",
     orientation: "any",
     icons: [
       {
-        src: "/icon-192.svg",
-        sizes: "192x192",
-        type: "image/svg+xml",
-        purpose: "any",
-      },
-      {
-        src: "/icon-512.svg",
-        sizes: "512x512",
-        type: "image/svg+xml",
-        purpose: "maskable",
-      },
+    src: "/icon-192.png",
+    sizes: "192x192",
+    type: "image/png"
+  },
+  {
+    src: "/icon-512.png",
+    sizes: "512x512",
+    type: "image/png"
+  },
+  {
+    src: "/maskable-192.png",
+    sizes: "192x192",
+    type: "image/png",
+    purpose: "maskable"
+  },
+  {
+    src: "/maskable-512.png",
+    sizes: "512x512",
+    type: "image/png",
+    purpose: "maskable"
+  }
     ],
   };
 }
