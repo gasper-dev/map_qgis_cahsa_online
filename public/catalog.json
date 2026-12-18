@@ -12,6 +12,14 @@
       "nombre": "Bella Guerrero",
       "telefono": "50433153021"
     },
+     {
+      "id": "puntos-muestreo",
+      "name": "Puntos de Muestreo",
+      "type": "vector-geojson",
+      "file": "vectors/puntos de muestreo.geojson",
+     "nombre": "Bella Guerrero",
+      "telefono": "50433153021"
+    },
     {
       "id": "ndvi-cahsa",
       "name": "NDVI CAHSA",
@@ -28,5 +36,6 @@
       "nombre": "Jhonatan Castro",
       "telefono": "50494520033"
     }
+    
   ]
 }

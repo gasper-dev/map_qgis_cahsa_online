@@ -183,6 +183,12 @@ export function GisMap({
     });
 
     map.on("click", "parcelas-fill", (e) => {
+      if (
+        map.getLayer("puntos-muestreo-circle") &&
+        map.queryRenderedFeatures(e.point, { layers: ["puntos-muestreo-circle"] }).length > 0
+      ) {
+        return;
+      }
       const feature = e.features?.[0];
       if (!feature?.properties) return;
       const p = feature.properties;
@@ -221,6 +227,31 @@ export function GisMap({
       map.getCanvas().style.cursor = "pointer";
     });
     map.on("mouseleave", "parcelas-fill", () => {
+      map.getCanvas().style.cursor = "";
+    });
+
+    map.on("click", "puntos-muestreo-circle", (e) => {
+      const feature = e.features?.[0];
+      if (!feature?.properties) return;
+      const p = feature.properties;
+
+      new maplibregl.Popup({ maxWidth: "320px" })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="color:#0f172a;font-size:12px;line-height:1.5">
+            <div style="font-weight:700;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid #e2e8f0">
+              Punto de Muestreo ${p.fid !== undefined ? `#${p.fid}` : ""}
+            </div>
+            <div><strong>Indicaciones:</strong> ${p.indicaciones ?? "-"}</div>
+          </div>`
+        )
+        .addTo(map);
+    });
+
+    map.on("mouseenter", "puntos-muestreo-circle", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "puntos-muestreo-circle", () => {
       map.getCanvas().style.cursor = "";
     });
 
@@ -366,6 +397,44 @@ export function GisMap({
           map.setLayoutProperty("parcelas-labels", "visibility", "visible");
           map.setLayoutProperty("parcelas-labels", "text-field", ["get", labelField]);
         }
+      }
+
+      // Sync vector puntos-muestreo layer
+      const puntosRecord = localLayers["puntos-muestreo"];
+      const puntosActive = puntosRecord && activeLayerIds.includes("puntos-muestreo");
+
+      if (puntosActive && !map.getSource("puntos-muestreo")) {
+        const geojson = await getVectorGeoJson("puntos-muestreo");
+        if (geojson && !map.getSource("puntos-muestreo")) {
+          map.addSource("puntos-muestreo", { type: "geojson", data: geojson });
+          map.addLayer({
+            id: "puntos-muestreo-halo",
+            type: "circle",
+            source: "puntos-muestreo",
+            paint: {
+              "circle-radius": 13,
+              "circle-color": "#f59e0b",
+              "circle-opacity": 0.25,
+            },
+          });
+          map.addLayer({
+            id: "puntos-muestreo-circle",
+            type: "circle",
+            source: "puntos-muestreo",
+            paint: {
+              "circle-radius": 7.5,
+              "circle-color": "#f59e0b",
+              "circle-stroke-color": "#ffffff",
+              "circle-stroke-width": 2.5,
+            },
+          });
+        }
+      } else if (!puntosActive && map.getLayer("puntos-muestreo-circle")) {
+        if (map.getLayer("puntos-muestreo-halo")) {
+          map.removeLayer("puntos-muestreo-halo");
+        }
+        map.removeLayer("puntos-muestreo-circle");
+        map.removeSource("puntos-muestreo");
       }
     };
 
