@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { registerCogProtocol } from "@/lib/map/cogProtocol";
 import { getExcelDbData, getVectorGeoJson } from "@/lib/storage/db";
@@ -91,6 +91,13 @@ function getRowFieldValue(
   return "";
 }
 
+interface GpsStatus {
+  accuracy: number | null;
+  error: string | null;
+  isOffline: boolean;
+  weakNetwork: boolean;
+}
+
 export function GisMap({
   center,
   localLayers,
@@ -102,6 +109,13 @@ export function GisMap({
 }: GisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const geolocateRef = useRef<maplibregl.GeolocateControl | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<GpsStatus>({
+    accuracy: null,
+    error: null,
+    isOffline: typeof navigator !== "undefined" ? !navigator.onLine : false,
+    weakNetwork: false,
+  });
   const excelIndexRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const excelByLoteRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const rawGeoJsonRef = useRef<GeoJsonFeatureCollection | null>(null);
@@ -172,11 +186,54 @@ export function GisMap({
     const geolocate = new maplibregl.GeolocateControl({
       positionOptions: {
         enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
       },
       trackUserLocation: true,
       showAccuracyCircle: true,
     });
+    geolocateRef.current = geolocate;
     map.addControl(geolocate, "top-right");
+
+    geolocate.on("geolocate", (e) => {
+      setGpsStatus((prev) => ({
+        ...prev,
+        accuracy: Math.round(e.coords.accuracy),
+        error: null,
+      }));
+    });
+
+    geolocate.on("error", (e) => {
+      let msg = "No se pudo obtener la ubicación";
+      if (e.code === 1) msg = "Permiso de ubicación denegado";
+      else if (e.code === 2) msg = "Señal GPS no disponible";
+      else if (e.code === 3) msg = "Tiempo de espera agotado al buscar GPS";
+      setGpsStatus((prev) => ({ ...prev, error: msg }));
+    });
+
+    const updateNetworkStatus = () => {
+      const conn = (
+        navigator as Navigator & {
+          connection?: { effectiveType?: string; addEventListener?: (t: string, cb: () => void) => void; removeEventListener?: (t: string, cb: () => void) => void };
+        }
+      ).connection;
+      const eff = conn?.effectiveType;
+      setGpsStatus((prev) => ({
+        ...prev,
+        isOffline: !navigator.onLine,
+        weakNetwork: eff === "2g" || eff === "slow-2g",
+      }));
+    };
+
+    updateNetworkStatus();
+    window.addEventListener("online", updateNetworkStatus);
+    window.addEventListener("offline", updateNetworkStatus);
+    const navConn = (
+      navigator as Navigator & {
+        connection?: { addEventListener?: (t: string, cb: () => void) => void; removeEventListener?: (t: string, cb: () => void) => void };
+      }
+    ).connection;
+    navConn?.addEventListener?.("change", updateNetworkStatus);
 
     map.on("load", () => {
       geolocate.trigger();
@@ -535,5 +592,68 @@ function formatExcelCellValue(key: string, value: unknown): string {
     onColorLegendChange?.(legend);
   }, [colorMode, excelVersion, activeLayerIds, onColorLegendChange]);
 
-  return <div ref={containerRef} className="h-full w-full" />;
+  return (
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" />
+      <div className="pointer-events-auto absolute bottom-3 left-3 z-10 flex max-w-xs flex-col gap-1 rounded-lg bg-slate-900/85 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-sm">
+        {(gpsStatus.isOffline || gpsStatus.weakNetwork) && (
+          <div className="flex items-center gap-1.5 font-medium text-amber-300">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+            <span>
+              {gpsStatus.isOffline
+                ? "Sin conexión a internet (GPS puede tardar)"
+                : "Red móvil débil — la ubicación puede ser imprecisa"}
+            </span>
+          </div>
+        )}
+        {gpsStatus.error ? (
+          <div className="flex items-center justify-between gap-2 text-red-300">
+            <span>{gpsStatus.error}</span>
+            <button
+              type="button"
+              onClick={() => geolocateRef.current?.trigger()}
+              className="shrink-0 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/25"
+            >
+              Reintentar
+            </button>
+          </div>
+        ) : gpsStatus.accuracy !== null ? (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  gpsStatus.accuracy <= 20
+                    ? "bg-emerald-400"
+                    : gpsStatus.accuracy <= 50
+                      ? "bg-amber-400"
+                      : "bg-red-400"
+                }`}
+              />
+              <span>
+                {gpsStatus.accuracy <= 20
+                  ? `Precisión: ±${gpsStatus.accuracy} m`
+                  : gpsStatus.accuracy <= 50
+                    ? `Precisión media: ±${gpsStatus.accuracy} m`
+                    : `Precisión baja: ±${gpsStatus.accuracy} m — Espera o actualiza`}
+              </span>
+            </div>
+            {gpsStatus.accuracy > 50 && (
+              <button
+                type="button"
+                onClick={() => geolocateRef.current?.trigger()}
+                className="shrink-0 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/25"
+              >
+                Actualizar
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-slate-300">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-400" />
+            <span>Buscando ubicación GPS...</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
