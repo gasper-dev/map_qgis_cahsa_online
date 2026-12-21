@@ -1,11 +1,16 @@
-const CACHE_NAME = "cahsa-gis-shell-v2";
+const CACHE_NAME = "cahsa-gis-shell-v3";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/catalog.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
   );
-  self.skipWaiting();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -28,7 +33,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Never intercept large GIS data files (handled by OPFS/IndexedDB)
   if (
-    url.pathname.endsWith(".cog.tif") ||
+    url.pathname.endsWith(".tif") ||
     url.pathname.endsWith(".geojson") ||
     url.pathname.startsWith("/api/gis-data")
   ) {
