@@ -285,7 +285,7 @@ export function GisMap({
             type: "raster",
             tiles: [`local-cog://${record.type}/${record.fileName}/{z}/{x}/{y}`],
             tileSize: 256,
-            maxzoom: record.type === "raster-ndvi" ? 16 : 18,
+            maxzoom: 18,
           });
           map.addLayer(
             {
@@ -294,8 +294,7 @@ export function GisMap({
               source: sourceId,
               paint: {
                 "raster-opacity": 0.9,
-                "raster-resampling":
-                  record.type === "raster-ndvi" ? "nearest" : "linear",
+                "raster-resampling": "linear",
               },
             },
             map.getLayer("parcelas-fill") ? "parcelas-fill" : undefined

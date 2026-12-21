@@ -1,6 +1,5 @@
 import { fromBlob, type GeoTIFF, type GeoTIFFImage } from "geotiff";
 import { getOpfsFile } from "../storage/opfs";
-import { getNdviStops, ndviToRgba } from "./ndviStyle";
 
 const EARTH_RADIUS = 6378137;
 const EARTH_CIRCUMFERENCE = 2 * Math.PI * EARTH_RADIUS;
@@ -147,53 +146,8 @@ function mercatorBboxToCrsBbox(
   return [cMinX, cMinY, cMaxX, cMaxY];
 }
 
-function lanczosKernel(x: number, a = 3): number {
-  if (x === 0) return 1;
-  if (Math.abs(x) >= a) return 0;
-  const px = Math.PI * x;
-  return (a * Math.sin(px) * Math.sin(px / a)) / (px * px);
-}
-
-/**
- * QGIS-style Lanczos (6x6 kernel, a=3) early resampling on raw Float32 NDVI values,
- * ignoring NoData neighbors so -9999 never bleeds into valid pixels.
- */
-function sampleNdviLanczos6x6(
-  data: ArrayLike<number>,
-  width: number,
-  height: number,
-  fx: number,
-  fy: number,
-  noDataValue: number
-): number {
-  const ix = Math.floor(fx);
-  const iy = Math.floor(fy);
-
-  let sum = 0;
-  let wSum = 0;
-
-  for (let j = -2; j <= 3; j++) {
-    const sy = Math.min(height - 1, Math.max(0, iy + j));
-    const wy = lanczosKernel(fy - (iy + j), 3);
-    if (wy === 0) continue;
-
-    for (let i = -2; i <= 3; i++) {
-      const sx = Math.min(width - 1, Math.max(0, ix + i));
-      const val = data[sy * width + sx];
-      if (!Number.isFinite(val) || val === noDataValue || val < -1 || val > 1) {
-        continue;
-      }
-      const w = wy * lanczosKernel(fx - (ix + i), 3);
-      sum += val * w;
-      wSum += w;
-    }
-  }
-
-  return wSum > 0 ? sum / wSum : noDataValue;
-}
-
 export async function renderCogTileToRgba(
-  layerType: string,
+  _layerType: string,
   fileName: string,
   z: number,
   x: number,
@@ -227,115 +181,94 @@ export async function renderCogTileToRgba(
   const rgba = new Uint8ClampedArray(size * size * 4);
   const noDataVal = image.getGDALNoData() ?? -9999;
 
+  const writePixel = (
+    idx: number,
+    data: ArrayLike<number>,
+    s: number,
+    stride: number
+  ) => {
+    if (stride >= 4) {
+      const a = data[s + 3];
+      if (!a) {
+        rgba[idx + 3] = 0;
+        return;
+      }
+      rgba[idx] = Math.max(0, Math.min(255, data[s]));
+      rgba[idx + 1] = Math.max(0, Math.min(255, data[s + 1]));
+      rgba[idx + 2] = Math.max(0, Math.min(255, data[s + 2]));
+      rgba[idx + 3] = Math.max(0, Math.min(255, a));
+    } else if (stride === 3) {
+      const r = data[s];
+      const g = data[s + 1];
+      const b = data[s + 2];
+      if (r === 0 && g === 0 && b === 0) {
+        rgba[idx + 3] = 0;
+        return;
+      }
+      rgba[idx] = Math.max(0, Math.min(255, r));
+      rgba[idx + 1] = Math.max(0, Math.min(255, g));
+      rgba[idx + 2] = Math.max(0, Math.min(255, b));
+      rgba[idx + 3] = 255;
+    } else {
+      const v = data[s];
+      if (!Number.isFinite(v) || v === noDataVal || v === 0) {
+        rgba[idx + 3] = 0;
+        return;
+      }
+      const clamped = Math.max(0, Math.min(255, v));
+      rgba[idx] = clamped;
+      rgba[idx + 1] = clamped;
+      rgba[idx + 2] = clamped;
+      rgba[idx + 3] = 255;
+    }
+  };
+
   if (epsg === 3857) {
     const rasters = await tiff.readRasters({
       bbox: [mMinX, mMinY, mMaxX, mMaxY],
       width: size,
       height: size,
       interleave: true,
-      resampleMethod: layerType === "raster-ndvi" ? "nearest" : "bilinear",
+      resampleMethod: "bilinear",
     });
 
     const data = rasters as unknown as ArrayLike<number>;
-    if (layerType === "raster-ndvi") {
-      const stops = await getNdviStops();
-      for (let i = 0; i < size * size; i++) {
-        const [r, g, b, a] = ndviToRgba(data[i], stops, noDataVal);
-        const idx = i * 4;
-        rgba[idx] = r;
-        rgba[idx + 1] = g;
-        rgba[idx + 2] = b;
-        rgba[idx + 3] = a;
-      }
-    } else {
-      for (let i = 0; i < size * size; i++) {
-        const s = i * 3;
-        const r = data[s];
-        const g = data[s + 1];
-        const b = data[s + 2];
-        const idx = i * 4;
-        if (r === 0 && g === 0 && b === 0) {
-          rgba[idx + 3] = 0;
-        } else {
-          rgba[idx] = Math.max(0, Math.min(255, r));
-          rgba[idx + 1] = Math.max(0, Math.min(255, g));
-          rgba[idx + 2] = Math.max(0, Math.min(255, b));
-          rgba[idx + 3] = 255;
-        }
-      }
+    const stride = Math.max(1, Math.round(data.length / (size * size)));
+    for (let i = 0; i < size * size; i++) {
+      writePixel(i * 4, data, i * stride, stride);
     }
     return rgba;
   }
 
-  const useOversample = layerType === "raster-ndvi" && z >= 14;
-  const srcSize = useOversample ? size * 2 : size;
-
   // Reprojected path (e.g. EPSG:32616 UTM 16N -> EPSG:3857 Web Mercator)
   const rasters = await tiff.readRasters({
     bbox: [cMinX, cMinY, cMaxX, cMaxY],
-    width: srcSize,
-    height: srcSize,
+    width: size,
+    height: size,
     interleave: true,
     resampleMethod: "nearest",
   });
 
   const data = rasters as unknown as ArrayLike<number>;
+  const stride = Math.max(1, Math.round(data.length / (size * size)));
   const cSpanX = cMaxX - cMinX;
   const cSpanY = cMaxY - cMinY;
   const mSpanX = mMaxX - mMinX;
   const mSpanY = mMaxY - mMinY;
 
-  if (layerType === "raster-ndvi") {
-    const stops = await getNdviStops();
-    for (let py = 0; py < size; py++) {
-      const my = mMaxY - ((py + 0.5) / size) * mSpanY;
-      for (let px = 0; px < size; px++) {
-        const mx = mMinX + ((px + 0.5) / size) * mSpanX;
-        const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
-        const fx = ((cx - cMinX) / cSpanX) * srcSize - 0.5;
-        const fy = ((cMaxY - cy) / cSpanY) * srcSize - 0.5;
+  for (let py = 0; py < size; py++) {
+    const my = mMaxY - ((py + 0.5) / size) * mSpanY;
+    for (let px = 0; px < size; px++) {
+      const mx = mMinX + ((px + 0.5) / size) * mSpanX;
+      const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
+      const col = Math.floor(((cx - cMinX) / cSpanX) * size);
+      const row = Math.floor(((cMaxY - cy) / cSpanY) * size);
 
-        if (fx < -0.5 || fx >= srcSize - 0.5 || fy < -0.5 || fy >= srcSize - 0.5) continue;
+      if (col < 0 || col >= size || row < 0 || row >= size) continue;
 
-        const val = useOversample
-          ? sampleNdviLanczos6x6(data, srcSize, srcSize, fx, fy, noDataVal)
-          : data[
-              Math.min(srcSize - 1, Math.max(0, Math.round(fy))) * srcSize +
-                Math.min(srcSize - 1, Math.max(0, Math.round(fx)))
-            ];
-        const [r, g, b, a] = ndviToRgba(val, stops, noDataVal);
-        const idx = (py * size + px) * 4;
-        rgba[idx] = r;
-        rgba[idx + 1] = g;
-        rgba[idx + 2] = b;
-        rgba[idx + 3] = a;
-      }
-    }
-  } else {
-    for (let py = 0; py < size; py++) {
-      const my = mMaxY - ((py + 0.5) / size) * mSpanY;
-      for (let px = 0; px < size; px++) {
-        const mx = mMinX + ((px + 0.5) / size) * mSpanX;
-        const [cx, cy] = transformMercatorToCrs(mx, my, epsg);
-        const col = Math.floor(((cx - cMinX) / cSpanX) * size);
-        const row = Math.floor(((cMaxY - cy) / cSpanY) * size);
-
-        if (col < 0 || col >= size || row < 0 || row >= size) continue;
-
-        const s = (row * size + col) * 3;
-        const r = data[s];
-        const g = data[s + 1];
-        const b = data[s + 2];
-        const idx = (py * size + px) * 4;
-        if (r === 0 && g === 0 && b === 0) {
-          rgba[idx + 3] = 0;
-        } else {
-          rgba[idx] = Math.max(0, Math.min(255, r));
-          rgba[idx + 1] = Math.max(0, Math.min(255, g));
-          rgba[idx + 2] = Math.max(0, Math.min(255, b));
-          rgba[idx + 3] = 255;
-        }
-      }
+      const s = (row * size + col) * stride;
+      const idx = (py * size + px) * 4;
+      writePixel(idx, data, s, stride);
     }
   }
 

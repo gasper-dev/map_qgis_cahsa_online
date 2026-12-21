@@ -21,10 +21,10 @@
       "telefono": "50433153021"
     },
     {
-      "id": "ndvi-cahsa",
+      "id": "render-ndvi-cahsa",
       "name": "NDVI CAHSA",
-      "type": "raster-ndvi",
-      "file": "rasters/NDVI_06122026_cahsa.cog.tif",
+      "type": "raster-rgb",
+      "file": "rasters/render.tif",
      "nombre": "Bella Guerrero",
       "telefono": "50433153021"
     },

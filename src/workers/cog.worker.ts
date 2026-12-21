@@ -4,7 +4,7 @@ interface TileRequest {
   requestId: number;
   layerId: string;
   fileName: string;
-  layerType: "raster-ndvi" | "raster-rgb";
+  layerType: string;
   z: number;
   x: number;
   y: number;
