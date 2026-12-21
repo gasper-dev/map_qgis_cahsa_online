@@ -194,12 +194,43 @@ export function GisMap({
       const p = feature.properties;
       const row = findExcelRow(p, excelIndexRef.current, excelByLoteRef.current);
 
+const EXCEL_DATE_COLUMNS = new Set([
+  "FECHA MAX",
+  "INICIO SEM COSECHA",
+  "FIN SEM COSECHA",
+]);
+
+function formatExcelCellValue(key: string, value: unknown): string {
+  const normalizedKey = key.trim().toUpperCase().replace(/\s+/g, " ");
+  if (!EXCEL_DATE_COLUMNS.has(normalizedKey)) {
+    return String(value);
+  }
+
+  let date: Date | null = null;
+  if (typeof value === "number" && Number.isFinite(value) && value > 20000 && value < 100000) {
+    date = new Date(Math.round((value - 25569) * 86400 * 1000));
+  } else if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    date = value;
+  } else if (typeof value === "string") {
+    const num = Number(value.trim());
+    if (Number.isFinite(num) && num > 20000 && num < 100000) {
+      date = new Date(Math.round((num - 25569) * 86400 * 1000));
+    }
+  }
+
+  if (!date) return String(value);
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = date.getUTCFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
       const excelRowsHtml = row
         ? Object.entries(row)
             .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
             .map(
               ([k, v]) =>
-                `<tr><td style="padding:2px 6px 2px 0;color:#475569;font-weight:600;white-space:nowrap">${k}</td><td style="padding:2px 0;color:#0f172a">${String(v)}</td></tr>`
+                `<tr><td style="padding:2px 6px 2px 0;color:#475569;font-weight:600;white-space:nowrap">${k}</td><td style="padding:2px 0;color:#0f172a">${formatExcelCellValue(k, v)}</td></tr>`
             )
             .join("")
         : "";
