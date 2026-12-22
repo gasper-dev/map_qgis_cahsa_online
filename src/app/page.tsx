@@ -147,19 +147,6 @@ export default function HomePage() {
 
       if (cancelled || !catalogData) return;
       setCatalog(catalogData);
-
-      const autoLayers = catalogData.layers.filter(
-        (layer) => layer.type === "vector-geojson"
-      );
-
-      for (const layer of autoLayers) {
-        if (cancelled) break;
-        const targetVersion = layer.version ?? catalogData.version;
-        const existing = localMap[layer.id];
-        if (!existing || existing.version !== targetVersion) {
-          await handleDownload(layer, catalogData.version);
-        }
-      }
     };
 
     void init();
@@ -167,7 +154,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [refreshLocalState, handleDownload]);
+  }, [refreshLocalState]);
 
   const handleImport = async (layer: CatalogLayer, file: File) => {
     const controller = new AbortController();

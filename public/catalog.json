@@ -8,16 +8,14 @@
       "id": "parcelas-cahsa",
       "name": "Parcelas CAHSA",
       "type": "vector-geojson",
-      "version": "1.0",
       "file": "vectors/CAHSA.geojson",
       "nombre": "Bella Guerrero",
       "telefono": "50433153021"
     },
      {
       "id": "puntos-muestreo",
-      "name": "Muestreo semana 2",
+      "name": "Puntos de Muestreo",
       "type": "vector-geojson",
-      "version": "1.0",
       "file": "vectors/puntos.geojson",
      "nombre": "Bella Guerrero",
       "telefono": "50433153021"
