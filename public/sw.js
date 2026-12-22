@@ -1,4 +1,4 @@
-const CACHE_NAME = "cahsa-gis-shell-v9";
+const CACHE_NAME = "cahsa-gis-shell-v10";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/catalog.json"];
 
 self.addEventListener("install", (event) => {
