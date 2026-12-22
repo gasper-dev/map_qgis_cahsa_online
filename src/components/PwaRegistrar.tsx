@@ -2,11 +2,34 @@
 
 import { useEffect, useState } from "react";
 
+const PENDING_UPDATE_KEY = "pwa_update_pending";
+
 export function PwaRegistrar() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [hasPendingUpdate, setHasPendingUpdate] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
+  const markPendingUpdate = (worker: ServiceWorker | null) => {
+    if (worker) {
+      setWaitingWorker(worker);
+    }
+    setHasPendingUpdate(true);
+    try {
+      localStorage.setItem(PENDING_UPDATE_KEY, "1");
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
   useEffect(() => {
+    try {
+      if (localStorage.getItem(PENDING_UPDATE_KEY) === "1") {
+        setHasPendingUpdate(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
     if (!("serviceWorker" in navigator)) return;
 
     let refreshing = false;
@@ -38,7 +61,7 @@ export function PwaRegistrar() {
         checkForUpdates();
 
         if (registration.waiting) {
-          setWaitingWorker(registration.waiting);
+          markPendingUpdate(registration.waiting);
         }
 
         registration.addEventListener("updatefound", () => {
@@ -49,7 +72,7 @@ export function PwaRegistrar() {
               newWorker.state === "installed" &&
               navigator.serviceWorker.controller
             ) {
-              setWaitingWorker(newWorker);
+              markPendingUpdate(newWorker);
             }
           });
         });
@@ -72,7 +95,7 @@ export function PwaRegistrar() {
   }, []);
 
   const handleUpdate = async () => {
-    if (isUpdating || !waitingWorker) return;
+    if (isUpdating || (!waitingWorker && !hasPendingUpdate)) return;
     setIsUpdating(true);
 
     try {
@@ -126,11 +149,15 @@ export function PwaRegistrar() {
         }
       }
     } finally {
-      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      if (waitingWorker) {
+        waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      } else {
+        window.location.reload();
+      }
     }
   };
 
-  if (!waitingWorker) return null;
+  if (!waitingWorker && !hasPendingUpdate) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-lg backdrop-blur">
