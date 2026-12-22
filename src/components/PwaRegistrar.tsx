@@ -16,9 +16,26 @@ export function PwaRegistrar() {
     };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
+    let registrationRef: ServiceWorkerRegistration | null = null;
+
+    const checkForUpdates = () => {
+      registrationRef?.update().catch(() => {
+        // Ignore offline/network errors when checking for SW updates
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        checkForUpdates();
+      }
+    };
+
     navigator.serviceWorker
-      .register("/sw.js")
+      .register("/sw.js", { updateViaCache: "none" })
       .then((registration) => {
+        registrationRef = registration;
+        checkForUpdates();
+
         if (registration.waiting) {
           setWaitingWorker(registration.waiting);
         }
@@ -40,11 +57,16 @@ export function PwaRegistrar() {
         console.warn("Service Worker registration failed:", err);
       });
 
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", checkForUpdates);
+
     return () => {
       navigator.serviceWorker.removeEventListener(
         "controllerchange",
         onControllerChange
       );
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", checkForUpdates);
     };
   }, []);
 
