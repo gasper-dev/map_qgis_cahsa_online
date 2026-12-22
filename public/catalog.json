@@ -15,7 +15,7 @@
     },
      {
       "id": "puntos-muestreo",
-      "name": "Puntos de Muestreo semana 2",
+      "name": "Muestreo semana 2",
       "type": "vector-geojson",
       "version": "1.0",
       "file": "vectors/puntos.geojson",
