@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.06",
+  "version": "2026.12.22",
   "generatedAt": "2026-12-15T14:25:00-06:00",
   "center": [-88.05565, 15.36298],
   "bbox": [-88.39027, 14.85781, -87.72103, 15.86693],
@@ -8,15 +8,17 @@
       "id": "parcelas-cahsa",
       "name": "Parcelas CAHSA",
       "type": "vector-geojson",
+      "version": "1.0",
       "file": "vectors/CAHSA.geojson",
       "nombre": "Bella Guerrero",
       "telefono": "50433153021"
     },
      {
       "id": "puntos-muestreo",
-      "name": "Puntos de Muestreo",
+      "name": "Puntos de Muestreo semana 2",
       "type": "vector-geojson",
-      "file": "vectors/puntos de muestreo.geojson",
+      "version": "1.0",
+      "file": "vectors/puntos.geojson",
      "nombre": "Bella Guerrero",
       "telefono": "50433153021"
     },

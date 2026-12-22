@@ -47,13 +47,21 @@ export function resolveLayerUrl(layer: CatalogLayer): string {
     }
     return layer.url;
   }
+  if (layer.type === "vector-geojson") {
+    const encodedPath = layer.file
+      .split("/")
+      .map((part) => encodeURIComponent(part))
+      .join("/");
+    return `/${encodedPath}`;
+  }
   return `/api/gis-data/${layer.file}`;
 }
 
 export async function downloadLayer(
   layer: CatalogLayer,
   onProgress?: (progress: DownloadProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  catalogVersion?: string
 ): Promise<LocalLayerRecord> {
   await requestPersistentStorage();
 
@@ -100,7 +108,7 @@ export async function downloadLayer(
       id: layer.id,
       name: layer.name,
       type: layer.type,
-      version: layer.version ?? "1.0",
+      version: layer.version ?? catalogVersion ?? "1.0",
       sizeBytes: text.length,
       downloadedAt: new Date().toISOString(),
       storageKind: "idb",

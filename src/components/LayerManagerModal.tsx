@@ -114,6 +114,7 @@ export function LayerManagerModal({
         <div className="flex-1 space-y-3 overflow-y-auto p-5">
           {layers.map((layer) => {
             const isExcel = layer.type === "exel" || layer.type === "excel";
+            const isAutoVector = layer.type === "vector-geojson";
             const local = localLayers[layer.id];
             const isLoaded = Boolean(local) || (isExcel && Boolean(excelInfo));
             const progress = downloads[layer.id];
@@ -160,7 +161,16 @@ export function LayerManagerModal({
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
-                        ) : (
+                        ) : isAutoVector ? (
+                      <button
+                        onClick={() => onDownload(layer)}
+                        className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+                        title="Descargar desde el servidor"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Descargar
+                      </button>
+                    ) : (
                           isExcel &&
                           excelInfo && (
                             <button
@@ -173,6 +183,15 @@ export function LayerManagerModal({
                           )
                         )}
                       </>
+                    ) : isAutoVector ? (
+                      <button
+                        onClick={() => onDownload(layer)}
+                        className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+                        title="Descargar desde el servidor"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Descargar
+                      </button>
                     ) : (
                       <div className="flex items-center gap-1.5">
                         {layer.telefono && (

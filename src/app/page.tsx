@@ -87,60 +87,87 @@ export default function HomePage() {
     if (records.length === 0) {
       setManagerOpen(true);
     }
+    return map;
   }, []);
 
+  const handleDownload = useCallback(
+    async (layer: CatalogLayer, catalogVersion?: string) => {
+      const controller = new AbortController();
+      abortControllers.current[layer.id] = controller;
+
+      setDownloads((prev) => ({
+        ...prev,
+        [layer.id]: {
+          layerId: layer.id,
+          receivedBytes: 0,
+          totalBytes: layer.sizeBytes ?? 0,
+          percent: 0,
+        },
+      }));
+
+      try {
+        await downloadLayer(
+          layer,
+          (progress) => {
+            setDownloads((prev) => ({ ...prev, [layer.id]: progress }));
+          },
+          controller.signal,
+          catalogVersion ?? catalog?.version
+        );
+        await refreshLocalState();
+        setActiveLayerIds((prev) =>
+          prev.includes(layer.id) ? prev : [...prev, layer.id]
+        );
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          console.error(err);
+        }
+      } finally {
+        delete abortControllers.current[layer.id];
+        setDownloads((prev) => {
+          const next = { ...prev };
+          delete next[layer.id];
+          return next;
+        });
+      }
+    },
+    [catalog?.version, refreshLocalState]
+  );
+
   useEffect(() => {
+    let cancelled = false;
 
-    fetch("/catalog.json")
-      .then((r) => r.json())
-      .then((data: Catalog) => setCatalog(data))
-      .catch(() => {});
+    const init = async () => {
+      const [localMap, catalogData] = await Promise.all([
+        refreshLocalState(),
+        fetch("/catalog.json", { cache: "no-store" })
+          .then((r) => (r.ok ? (r.json() as Promise<Catalog>) : null))
+          .catch(() => null),
+      ]);
 
-    refreshLocalState();
+      if (cancelled || !catalogData) return;
+      setCatalog(catalogData);
+
+      const autoLayers = catalogData.layers.filter(
+        (layer) => layer.type === "vector-geojson"
+      );
+
+      for (const layer of autoLayers) {
+        if (cancelled) break;
+        const targetVersion = layer.version ?? catalogData.version;
+        const existing = localMap[layer.id];
+        if (!existing || existing.version !== targetVersion) {
+          await handleDownload(layer, catalogData.version);
+        }
+      }
+    };
+
+    void init();
 
     return () => {
+      cancelled = true;
     };
-  }, [refreshLocalState]);
-
-  const handleDownload = async (layer: CatalogLayer) => {
-    const controller = new AbortController();
-    abortControllers.current[layer.id] = controller;
-
-    setDownloads((prev) => ({
-      ...prev,
-      [layer.id]: {
-        layerId: layer.id,
-        receivedBytes: 0,
-        totalBytes: layer.sizeBytes ?? 0,
-        percent: 0,
-      },
-    }));
-
-    try {
-      await downloadLayer(
-        layer,
-        (progress) => {
-          setDownloads((prev) => ({ ...prev, [layer.id]: progress }));
-        },
-        controller.signal
-      );
-      await refreshLocalState();
-      setActiveLayerIds((prev) =>
-        prev.includes(layer.id) ? prev : [...prev, layer.id]
-      );
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        console.error(err);
-      }
-    } finally {
-      delete abortControllers.current[layer.id];
-      setDownloads((prev) => {
-        const next = { ...prev };
-        delete next[layer.id];
-        return next;
-      });
-    }
-  };
+  }, [refreshLocalState, handleDownload]);
 
   const handleImport = async (layer: CatalogLayer, file: File) => {
     const controller = new AbortController();
