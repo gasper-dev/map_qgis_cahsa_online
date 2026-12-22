@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 export function PwaRegistrar() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -70,6 +71,65 @@ export function PwaRegistrar() {
     };
   }, []);
 
+  const handleUpdate = async () => {
+    if (isUpdating || !waitingWorker) return;
+    setIsUpdating(true);
+
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+      } catch {
+        // Ignore storage access errors
+      }
+
+      if ("indexedDB" in window && typeof indexedDB.databases === "function") {
+        try {
+          const dbs = await indexedDB.databases();
+          await Promise.all(
+            dbs
+              .map((db) => db.name)
+              .filter((name): name is string => Boolean(name))
+              .map(
+                (name) =>
+                  new Promise<void>((resolve) => {
+                    const req = indexedDB.deleteDatabase(name);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => resolve();
+                    req.onblocked = () => resolve();
+                  })
+              )
+          );
+        } catch {
+          // Ignore IndexedDB errors
+        }
+      }
+
+      if (navigator.storage && typeof navigator.storage.getDirectory === "function") {
+        try {
+          const root = await navigator.storage.getDirectory();
+          const entries: string[] = [];
+          // @ts-expect-error - entries() is available on FileSystemDirectoryHandle
+          for await (const [name] of root.entries()) {
+            entries.push(name);
+          }
+          await Promise.all(
+            entries.map((name) => root.removeEntry(name, { recursive: true }))
+          );
+        } catch {
+          // Ignore OPFS errors
+        }
+      }
+    } finally {
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    }
+  };
+
   if (!waitingWorker) return null;
 
   return (
@@ -77,18 +137,11 @@ export function PwaRegistrar() {
       <span>Nueva versión disponible</span>
       <button
         type="button"
-        onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}
-        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+        disabled={isUpdating}
+        onClick={handleUpdate}
+        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
       >
-        Actualizar
-      </button>
-      <button
-        type="button"
-        onClick={() => setWaitingWorker(null)}
-        aria-label="Cerrar"
-        className="text-slate-400 hover:text-slate-200"
-      >
-        ✕
+        {isUpdating ? "Actualizando..." : "Actualizar"}
       </button>
     </div>
   );
